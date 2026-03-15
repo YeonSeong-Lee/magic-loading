@@ -4,6 +4,8 @@ Turn boring loading spinners into unique fantasy magic circles.
 
 Each text string deterministically generates a distinct magic circle with runes, alchemical symbols, concentric rings, and polygons — all rendered as resolution-independent SVG.
 
+[Live Demo](https://yeonseong-lee.github.io/magic-loading/)
+
 ## Features
 
 - **Deterministic** — same text always produces the same magic circle
