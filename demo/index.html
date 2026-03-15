@@ -155,6 +155,99 @@
     <a href="https://github.com/YeonSeong-Lee/magic-loading">GitHub</a>
   </div>
 
+  <!-- Deterministic Gallery -->
+  <div class="demo-section">
+    <h2>Deterministic Generation</h2>
+    <p class="desc">Same text always produces the same magic circle. Different text = different circle.</p>
+    <div class="gallery" id="gallery"></div>
+  </div>
+
+  <!-- Interactive Demo -->
+  <div class="demo-section">
+    <h2>Interactive</h2>
+    <p class="desc">Try changing text and progress to see the effect in real time.</p>
+    <div class="interactive-preview" id="interactive-preview"></div>
+    <div class="controls">
+      <label>
+        <span>Text</span>
+        <input type="text" id="text-input" value="Loading..." />
+      </label>
+      <label>
+        <span>Progress</span>
+        <input type="range" id="progress-slider" min="0" max="100" value="50" />
+        <span id="progress-value" style="min-width:40px;text-align:right;">50%</span>
+      </label>
+      <label>
+        <span>Size</span>
+        <input type="range" id="size-slider" min="60" max="300" value="180" />
+        <span id="size-value" style="min-width:40px;text-align:right;">180</span>
+      </label>
+      <div style="display:flex; gap:0.5rem;">
+        <button id="indeterminate-btn">Indeterminate</button>
+        <button id="complete-btn">Complete (burst)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Indeterminate Demo -->
+  <div class="demo-section">
+    <h2>Indeterminate Mode</h2>
+    <p class="desc">Omit the <code>progress</code> attribute for a looping pulse animation. Useful when total progress is unknown.</p>
+    <div class="gallery" id="indeterminate-gallery"></div>
+  </div>
+
+  <!-- CSS Override Demo -->
+  <div class="demo-section">
+    <h2>CSS Custom Property Override</h2>
+    <p class="desc">By default, colors are derived from the text hash. Override with CSS custom properties for brand-consistent colors.</p>
+    <pre><code>magic-loading {
+  --ml-color-primary: #ff6b6b;
+  --ml-color-secondary: #ffd93d;
+  --ml-color-glow: #ff6b6b;
+}</code></pre>
+    <div class="gallery">
+      <div class="gallery-item custom-colors">
+        <magic-loading text="custom colors" size="140" progress="0.7"></magic-loading>
+        <span>Red / Gold</span>
+      </div>
+      <div class="gallery-item" id="live-color-demo">
+      </div>
+    </div>
+    <div class="color-pickers">
+      <label>Primary <input type="color" id="pick-primary" value="#00ffcc" /></label>
+      <label>Secondary <input type="color" id="pick-secondary" value="#8800ff" /></label>
+      <label>Glow <input type="color" id="pick-glow" value="#00ffcc" /></label>
+    </div>
+
+    <h3 style="margin-top:1.5rem;">CSS Properties</h3>
+    <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+      <thead>
+        <tr style="border-bottom:1px solid #2a2a4a; text-align:left;">
+          <th style="padding:0.5rem;">Property</th>
+          <th style="padding:0.5rem;">Default</th>
+          <th style="padding:0.5rem;">Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="border-bottom:1px solid #1a1a3a;">
+          <td style="padding:0.5rem;"><code>--ml-color-primary</code></td>
+          <td style="padding:0.5rem;">Auto (hash)</td>
+          <td style="padding:0.5rem;">Ring strokes, glyphs, center symbol</td>
+        </tr>
+        <tr style="border-bottom:1px solid #1a1a3a;">
+          <td style="padding:0.5rem;"><code>--ml-color-secondary</code></td>
+          <td style="padding:0.5rem;">Auto (hash)</td>
+          <td style="padding:0.5rem;">Inner polygon strokes</td>
+        </tr>
+        <tr>
+          <td style="padding:0.5rem;"><code>--ml-color-glow</code></td>
+          <td style="padding:0.5rem;">Auto (hash)</td>
+          <td style="padding:0.5rem;">Glow filter color</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
   <!-- Setup Guide -->
   <div class="demo-section">
     <h2>Setup</h2>
@@ -245,99 +338,6 @@ import '@yeonseong/magic-loading';
           <td style="padding:0.5rem;">number</td>
           <td style="padding:0.5rem;">120</td>
           <td style="padding:0.5rem;">Width and height in pixels</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- Deterministic Gallery -->
-  <div class="demo-section">
-    <h2>Deterministic Generation</h2>
-    <p class="desc">Same text always produces the same magic circle. Different text = different circle.</p>
-    <div class="gallery" id="gallery"></div>
-  </div>
-
-  <!-- Interactive Demo -->
-  <div class="demo-section">
-    <h2>Interactive</h2>
-    <p class="desc">Try changing text and progress to see the effect in real time.</p>
-    <div class="interactive-preview" id="interactive-preview"></div>
-    <div class="controls">
-      <label>
-        <span>Text</span>
-        <input type="text" id="text-input" value="Loading..." />
-      </label>
-      <label>
-        <span>Progress</span>
-        <input type="range" id="progress-slider" min="0" max="100" value="50" />
-        <span id="progress-value" style="min-width:40px;text-align:right;">50%</span>
-      </label>
-      <label>
-        <span>Size</span>
-        <input type="range" id="size-slider" min="60" max="300" value="180" />
-        <span id="size-value" style="min-width:40px;text-align:right;">180</span>
-      </label>
-      <div style="display:flex; gap:0.5rem;">
-        <button id="indeterminate-btn">Indeterminate</button>
-        <button id="complete-btn">Complete (burst)</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Indeterminate Demo -->
-  <div class="demo-section">
-    <h2>Indeterminate Mode</h2>
-    <p class="desc">Omit the <code>progress</code> attribute for a looping pulse animation. Useful when total progress is unknown.</p>
-    <div class="gallery" id="indeterminate-gallery"></div>
-  </div>
-
-  <!-- CSS Override Demo -->
-  <div class="demo-section">
-    <h2>CSS Custom Property Override</h2>
-    <p class="desc">By default, colors are derived from the text hash. Override with CSS custom properties for brand-consistent colors.</p>
-    <pre><code>magic-loading {
-  --ml-color-primary: #ff6b6b;
-  --ml-color-secondary: #ffd93d;
-  --ml-color-glow: #ff6b6b;
-}</code></pre>
-    <div class="gallery">
-      <div class="gallery-item custom-colors">
-        <magic-loading text="custom colors" size="140" progress="0.7"></magic-loading>
-        <span>Red / Gold</span>
-      </div>
-      <div class="gallery-item" id="live-color-demo">
-      </div>
-    </div>
-    <div class="color-pickers">
-      <label>Primary <input type="color" id="pick-primary" value="#00ffcc" /></label>
-      <label>Secondary <input type="color" id="pick-secondary" value="#8800ff" /></label>
-      <label>Glow <input type="color" id="pick-glow" value="#00ffcc" /></label>
-    </div>
-
-    <h3 style="margin-top:1.5rem;">CSS Properties</h3>
-    <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
-      <thead>
-        <tr style="border-bottom:1px solid #2a2a4a; text-align:left;">
-          <th style="padding:0.5rem;">Property</th>
-          <th style="padding:0.5rem;">Default</th>
-          <th style="padding:0.5rem;">Description</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr style="border-bottom:1px solid #1a1a3a;">
-          <td style="padding:0.5rem;"><code>--ml-color-primary</code></td>
-          <td style="padding:0.5rem;">Auto (hash)</td>
-          <td style="padding:0.5rem;">Ring strokes, glyphs, center symbol</td>
-        </tr>
-        <tr style="border-bottom:1px solid #1a1a3a;">
-          <td style="padding:0.5rem;"><code>--ml-color-secondary</code></td>
-          <td style="padding:0.5rem;">Auto (hash)</td>
-          <td style="padding:0.5rem;">Inner polygon strokes</td>
-        </tr>
-        <tr>
-          <td style="padding:0.5rem;"><code>--ml-color-glow</code></td>
-          <td style="padding:0.5rem;">Auto (hash)</td>
-          <td style="padding:0.5rem;">Glow filter color</td>
         </tr>
       </tbody>
     </table>
