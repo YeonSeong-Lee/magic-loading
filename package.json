@@ -1,6 +1,6 @@
 {
   "name": "@yeonseong/magic-loading",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Transform boring loading spinners into unique fantasy magic circles generated from text",
   "type": "module",
   "main": "./dist/index.cjs",

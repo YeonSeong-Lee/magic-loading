@@ -6,7 +6,7 @@ Each text string deterministically generates a distinct magic circle with runes,
 
 [Live Demo](https://yeonseong-lee.github.io/magic-loading/)
 
-![magic-loading preview](demo/preview.gif)
+![magic-loading preview](https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/demo/preview.gif)
 
 ## Features
 
