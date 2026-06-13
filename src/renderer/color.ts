@@ -36,10 +36,18 @@ export function parseCssColorToRgb(input: string): RGB | null {
     parseCtx = parseCanvas.getContext('2d', { willReadFrequently: true });
   }
   if (!parseCtx) return null;
-  parseCtx.clearRect(0, 0, 1, 1);
-  parseCtx.fillStyle = '#000';
+  // Validate against two sentinels: an invalid color leaves fillStyle unchanged,
+  // so the two probes disagree. A valid color makes both resolve identically.
+  parseCtx.fillStyle = '#000000';
   parseCtx.fillStyle = str;
-  parseCtx.fillRect(0, 0, 1, 1);
+  const probe1 = parseCtx.fillStyle;
+  parseCtx.fillStyle = '#ffffff';
+  parseCtx.fillStyle = str;
+  const probe2 = parseCtx.fillStyle;
+  if (probe1 !== probe2) return null; // invalid color string
+
+  parseCtx.clearRect(0, 0, 1, 1);
+  parseCtx.fillRect(0, 0, 1, 1); // fillStyle is the (valid) parsed color
   const d = parseCtx.getImageData(0, 0, 1, 1).data;
   return [d[0] / 255, d[1] / 255, d[2] / 255];
 }

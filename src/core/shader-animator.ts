@@ -16,6 +16,7 @@ export class ShaderAnimator implements LoadingRenderer {
   private rafId: number | null = null;
   private lastTime = 0;
   private startTime = 0;
+  private revealElapsed = 0;
   private observer: IntersectionObserver | null = null;
   private visible = true;
   private bursting = false;
@@ -80,6 +81,9 @@ export class ShaderAnimator implements LoadingRenderer {
   }
 
   triggerBurst(): Promise<void> {
+    // If a burst is already in flight, resolve the prior awaiter so it never hangs.
+    this.burstResolve?.();
+    this.burstResolve = null;
     return new Promise((resolve) => {
       this.burstResolve = resolve;
       this.bursting = true;
@@ -120,7 +124,10 @@ export class ShaderAnimator implements LoadingRenderer {
     const dt = reduced ? 0 : Math.min((now - this.lastTime) / 1000, 0.1);
     this.lastTime = now;
 
-    this.state.reveal = reduced ? 1 : Math.min(1, (now - this.startTime) / 1000 / REVEAL_DURATION);
+    // Key the draw-on reveal to *visible* elapsed time so an element mounted
+    // offscreen still plays its inscription when it scrolls into view.
+    this.revealElapsed += dt;
+    this.state.reveal = reduced ? 1 : Math.min(1, this.revealElapsed / REVEAL_DURATION);
 
     computeAnimationState(this.params, this.state, t, dt);
 
