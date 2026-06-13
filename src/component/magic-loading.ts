@@ -1,22 +1,41 @@
+import type { MagicCircleParams, RGB, ShaderBackend } from '../core/types.js';
 import { hashToParams } from '../core/hash.js';
-import { generateMagicCircle } from '../core/generator.js';
-import { Animator } from '../core/animator.js';
+import { ShaderAnimator } from '../core/shader-animator.js';
+import { WebGPUBackend } from '../renderer/webgpu.js';
+import { WebGLBackend } from '../renderer/webgl.js';
+import { hslToRgb, parseCssColorToRgb } from '../renderer/color.js';
 
 const STYLES = `
 :host {
   display: inline-block;
   line-height: 0;
 }
-svg {
-  display: block;
+canvas { display: block; }
+.ml-placeholder {
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ml-color-glow, #88aaff) 0%, transparent 70%);
+  animation: ml-pulse 1.2s ease-in-out infinite;
+}
+@keyframes ml-pulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 0.7; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ml-placeholder { animation: none; opacity: 0.5; }
 }
 `;
 
 export class MagicLoadingElement extends HTMLElement {
-  static observedAttributes = ['text', 'progress', 'size'];
+  static observedAttributes = ['text', 'value', 'max', 'indeterminate', 'size', 'label', 'renderer', 'progress'];
 
-  private animator: Animator | null = null;
   private shadow: ShadowRoot;
+  private internals: any = null;
+  private animator: ShaderAnimator | null = null;
+  private params: MagicCircleParams | null = null;
+  private placeholder: HTMLElement | null = null;
+  private styleObserver: MutationObserver | null = null;
+  private mountToken = 0;
+  private rendererKind: 'webgpu' | 'webgl' | null = null;
 
   constructor() {
     super();
@@ -24,71 +43,293 @@ export class MagicLoadingElement extends HTMLElement {
     const style = document.createElement('style');
     style.textContent = STYLES;
     this.shadow.appendChild(style);
+    try {
+      this.internals = (this as any).attachInternals?.();
+    } catch {
+      this.internals = null;
+    }
   }
 
   connectedCallback(): void {
-    this.render();
+    if (typeof MutationObserver !== 'undefined') {
+      this.styleObserver = new MutationObserver(() => this.refreshColors());
+      this.styleObserver.observe(this, { attributes: true, attributeFilter: ['style', 'class'] });
+    }
+    void this.mount();
   }
 
   disconnectedCallback(): void {
-    this.animator?.destroy();
-    this.animator = null;
+    this.styleObserver?.disconnect();
+    this.styleObserver = null;
+    this.teardown();
   }
 
   attributeChangedCallback(name: string, oldVal: string | null, newVal: string | null): void {
     if (oldVal === newVal) return;
+    if (!this.isConnected) return;
 
-    if (name === 'text') {
-      this.render();
-    } else if (name === 'progress') {
-      if (this.animator) {
-        this.animator.setProgress(newVal === null || newVal === '' ? null : Number(newVal));
-      }
-    } else if (name === 'size') {
-      const svg = this.shadow.querySelector('svg');
-      if (svg) {
-        const size = String(this.getSize());
-        svg.setAttribute('width', size);
-        svg.setAttribute('height', size);
-      }
+    switch (name) {
+      case 'text':
+      case 'renderer':
+        void this.mount();
+        break;
+      case 'size':
+        this.animator?.resize(this.sizeValue);
+        if (this.placeholder) this.sizePlaceholder();
+        break;
+      case 'label':
+        this.updateAria();
+        break;
+      default:
+        this.applyMode();
+        this.updateAria();
     }
   }
 
-  complete(): Promise<void> {
-    if (!this.animator) return Promise.resolve();
-    return this.animator.triggerBurst();
+  // ---- Standard properties (reflected to attributes) ----
+
+  get text(): string {
+    return this.getAttribute('text') || '';
+  }
+  set text(v: string) {
+    this.setAttribute('text', v);
   }
 
-  private getSize(): number {
+  get value(): number {
+    return this.valueAttr;
+  }
+  set value(v: number) {
+    this.removeAttribute('indeterminate');
+    this.setAttribute('value', String(v));
+  }
+
+  get max(): number {
+    return this.maxValue;
+  }
+  set max(v: number) {
+    this.setAttribute('max', String(v));
+  }
+
+  get indeterminate(): boolean {
+    return this.isIndeterminate;
+  }
+  set indeterminate(v: boolean) {
+    if (v) this.setAttribute('indeterminate', '');
+    else this.removeAttribute('indeterminate');
+  }
+
+  get size(): number {
+    return this.sizeValue;
+  }
+  set size(v: number) {
+    this.setAttribute('size', String(v));
+  }
+
+  get label(): string {
+    return this.getAttribute('label') || '';
+  }
+  set label(v: string) {
+    this.setAttribute('label', v);
+  }
+
+  /** Which GPU backend is currently rendering, or null while pending/failed. */
+  get activeRenderer(): 'webgpu' | 'webgl' | null {
+    return this.rendererKind;
+  }
+
+  /** Play the completion burst, then dispatch a `complete` event. */
+  async complete(): Promise<void> {
+    if (this.animator) await this.animator.triggerBurst();
+    this.dispatchEvent(new CustomEvent('complete', { bubbles: true, composed: true }));
+  }
+
+  // ---- Deprecated back-compat API ----
+
+  /** @deprecated Use `el.value` / `el.indeterminate`. */
+  setProgress(progress: number | null): void {
+    if (progress === null || progress === undefined) {
+      this.removeAttribute('value');
+      this.setAttribute('indeterminate', '');
+    } else {
+      this.removeAttribute('indeterminate');
+      this.value = progress;
+    }
+  }
+  /** @deprecated Use `el.text`. */
+  setText(text: string): void {
+    this.text = text;
+  }
+  /** @deprecated Use `el.remove()`. */
+  destroy(): void {
+    this.remove();
+  }
+
+  // ---- Internals ----
+
+  private get sizeValue(): number {
     return Number(this.getAttribute('size')) || 120;
   }
+  private get maxValue(): number {
+    return Number(this.getAttribute('max')) || 1;
+  }
+  private get valueAttr(): number {
+    if (this.hasAttribute('value')) return Number(this.getAttribute('value')) || 0;
+    if (this.hasAttribute('progress')) return Number(this.getAttribute('progress')) || 0;
+    return 0;
+  }
+  private get isIndeterminate(): boolean {
+    if (this.hasAttribute('indeterminate')) return true;
+    if (this.hasAttribute('value') || this.hasAttribute('progress')) return false;
+    return true;
+  }
 
-  private render(): void {
+  private applyMode(): void {
+    if (!this.animator) return;
+    if (this.isIndeterminate) this.animator.setIndeterminate(true);
+    else this.animator.setValue(this.valueAttr, this.maxValue);
+  }
+
+  private resolveColors(params: MagicCircleParams): [RGB, RGB, RGB] {
+    const cs = getComputedStyle(this);
+    const prim =
+      parseCssColorToRgb(cs.getPropertyValue('--ml-color-primary')) ||
+      hslToRgb(params.primaryHue, 0.8, 0.65);
+    const sec =
+      parseCssColorToRgb(cs.getPropertyValue('--ml-color-secondary')) ||
+      hslToRgb(params.secondaryHue, 0.7, 0.55);
+    const glow =
+      parseCssColorToRgb(cs.getPropertyValue('--ml-color-glow')) ||
+      hslToRgb(params.primaryHue, 0.9, 0.7);
+    return [prim, sec, glow];
+  }
+
+  private refreshColors(): void {
+    if (this.animator && this.params) {
+      const [p, s, g] = this.resolveColors(this.params);
+      this.animator.setColors(p, s, g);
+    }
+  }
+
+  private showPlaceholder(): void {
+    if (this.placeholder) return;
+    const el = document.createElement('div');
+    el.className = 'ml-placeholder';
+    this.placeholder = el;
+    this.sizePlaceholder();
+    this.shadow.appendChild(el);
+  }
+  private sizePlaceholder(): void {
+    if (!this.placeholder) return;
+    const s = `${this.sizeValue}px`;
+    this.placeholder.style.width = s;
+    this.placeholder.style.height = s;
+  }
+  private hidePlaceholder(): void {
+    this.placeholder?.remove();
+    this.placeholder = null;
+  }
+
+  private teardown(): void {
+    this.mountToken++;
     this.animator?.destroy();
     this.animator = null;
+    this.hidePlaceholder();
+    this.shadow.querySelectorAll('canvas').forEach((c) => c.remove());
+  }
 
-    // Remove old SVG
-    const old = this.shadow.querySelector('svg');
-    if (old) old.remove();
-
-    const text = this.getAttribute('text') || '';
+  private async mount(): Promise<void> {
+    this.teardown();
+    const text = this.text;
     if (!text) return;
 
-    const params = hashToParams(text);
-    const svg = generateMagicCircle(params, this.getSize());
-    this.shadow.appendChild(svg);
+    const params = (this.params = hashToParams(text));
+    this.updateAria();
+    this.showPlaceholder();
 
-    this.animator = new Animator(svg, params);
-    const progressAttr = this.getAttribute('progress');
-    this.animator.setProgress(
-      progressAttr === null || progressAttr === '' ? null : Number(progressAttr),
+    const colors = this.resolveColors(params);
+    const pref = (this.getAttribute('renderer') || 'auto') as 'auto' | 'webgpu' | 'webgl';
+    const token = ++this.mountToken;
+
+    const selected = await selectBackend(pref);
+    if (token !== this.mountToken) {
+      selected?.backend.destroy();
+      return; // superseded by a newer mount
+    }
+    if (!selected) {
+      this.rendererKind = null;
+      return; // keep the CSS placeholder as graceful degradation
+    }
+
+    this.rendererKind = selected.kind;
+    this.shadow.appendChild(selected.backend.canvas);
+    const animator = (this.animator = new ShaderAnimator(
+      selected.backend,
+      params,
+      this.sizeValue,
+      colors[0],
+      colors[1],
+      colors[2],
+    ));
+    this.applyMode();
+    animator.start();
+    this.hidePlaceholder();
+    this.dispatchEvent(
+      new CustomEvent('ready', { bubbles: true, composed: true, detail: { renderer: selected.kind } }),
     );
-    this.animator.start();
   }
+
+  private updateAria(): void {
+    const internals = this.internals;
+    if (!internals) return;
+    try {
+      internals.role = 'progressbar';
+      internals.ariaLabel = this.getAttribute('label') || this.text || 'Loading';
+      if (this.isIndeterminate) {
+        internals.ariaValueNow = null;
+        internals.ariaValueText = 'Loading';
+        internals.ariaBusy = 'true';
+      } else {
+        internals.ariaValueText = null;
+        internals.ariaValueMin = '0';
+        internals.ariaValueMax = String(this.maxValue);
+        internals.ariaValueNow = String(this.valueAttr);
+        internals.ariaBusy = this.valueAttr >= this.maxValue ? 'false' : 'true';
+      }
+    } catch {
+      /* ARIA via ElementInternals unsupported — ignore */
+    }
+  }
+}
+
+interface SelectedBackend {
+  backend: ShaderBackend;
+  kind: 'webgpu' | 'webgl';
+}
+
+async function selectBackend(pref: 'auto' | 'webgpu' | 'webgl'): Promise<SelectedBackend | null> {
+  const tryGPU = pref === 'auto' || pref === 'webgpu';
+  const tryGL = pref === 'auto' || pref === 'webgl';
+
+  if (tryGPU && typeof navigator !== 'undefined' && (navigator as any).gpu) {
+    const b = new WebGPUBackend();
+    if (await b.init()) return { backend: b, kind: 'webgpu' };
+    b.destroy();
+  }
+  if (tryGL) {
+    const b = new WebGLBackend();
+    if (await b.init()) return { backend: b, kind: 'webgl' };
+    b.destroy();
+  }
+  return null;
 }
 
 export function registerComponent(): void {
   if (typeof customElements !== 'undefined' && !customElements.get('magic-loading')) {
     customElements.define('magic-loading', MagicLoadingElement);
   }
+}
+
+/** Explicit registration helper (for SSR / controlled timing). */
+export function defineMagicLoading(): void {
+  registerComponent();
 }

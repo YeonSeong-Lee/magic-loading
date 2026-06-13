@@ -1,8 +1,8 @@
 # magic-loading
 
-Turn boring loading spinners into unique fantasy magic circles.
+Turn boring loading spinners into flashy, game-style magic circles.
 
-Each text string deterministically generates a distinct magic circle with runes, alchemical symbols, concentric rings, and polygons — all rendered as resolution-independent SVG.
+Each text string deterministically generates a distinct magic circle — runes, alchemical symbols, concentric rings and polygons — rendered on the GPU with a summoning **draw-on**, neon **bloom**, a pulsing **energy core**, orbiting **sparks** with noise distortion, and a **shockwave burst** on completion.
 
 [Live Demo](https://yeonseong-lee.github.io/magic-loading/)
 
@@ -10,12 +10,13 @@ Each text string deterministically generates a distinct magic circle with runes,
 
 ## Features
 
+- **GPU-rendered** — WebGPU first, automatic WebGL2 fallback. No SVG.
+- **Game effects** — draw-on inscription, neon bloom, energy core, orbiting sparks + fbm distortion, completion shockwave
 - **Deterministic** — same text always produces the same magic circle
-- **Framework-agnostic** — Web Component + Programmatic API
-- **Lightweight** — ~5KB gzipped, zero dependencies
-- **SVG-based** — crisp at any resolution
-- **Animated** — determinate progress, indeterminate pulsing, burst completion
-- **Customizable** — CSS custom properties for color override
+- **Framework-agnostic** — standards-based Web Component + programmatic API
+- **Accessible** — native `<progress>` semantics, ARIA `progressbar` via `ElementInternals`, honors `prefers-reduced-motion`
+- **Zero dependencies** — raw WebGPU (WGSL) / WebGL2 (GLSL), no three.js
+- **Customizable** — CSS custom properties for color override (drive the shader live)
 
 ## Install
 
@@ -25,230 +26,141 @@ npm install @yeonseong/magic-loading
 
 ## Quick Start
 
-### 1. Import
-
 ```js
-// ESM
-import '@yeonseong/magic-loading';
-
-// CommonJS
-require('@yeonseong/magic-loading');
+import '@yeonseong/magic-loading'; // auto-registers the <magic-loading> element
 ```
-
-### 2. Use as Web Component
 
 ```html
-<magic-loading text="Loading..." progress="0.5" size="120"></magic-loading>
+<!-- Determinate: value 0..max (max defaults to 1) -->
+<magic-loading text="Loading..." value="0.5" size="160"></magic-loading>
+
+<!-- Indeterminate spinner -->
+<magic-loading text="Connecting..." indeterminate size="160"></magic-loading>
 ```
-
-That's it! The component auto-registers on import.
-
----
 
 ## Usage
 
-### Web Component
+### Attributes & properties
 
-```html
-<script type="module">
-  import '@yeonseong/magic-loading';
-</script>
-
-<!-- Determinate: progress bar style (0~1) -->
-<magic-loading text="Uploading file" progress="0.7" size="150"></magic-loading>
-
-<!-- Indeterminate: pulsating animation (omit progress) -->
-<magic-loading text="Connecting..." size="150"></magic-loading>
-```
-
-#### Attributes
+Every attribute reflects to a JS property (e.g. `el.value = 0.6`).
 
 | Attribute | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `text` | `string` | — | Text to hash into a magic circle (required) |
-| `progress` | `number \| null` | `null` | Progress 0–1. Omit for indeterminate mode |
+| `text` | `string` | — | Text hashed into a unique magic circle (required) |
+| `value` | `number` | `0` | Progress, `0..max` (aligns with native `<progress>`) |
+| `max` | `number` | `1` | Progress upper bound |
+| `indeterminate` | `boolean` | `false` | Spinner mode (also implied when `value` is omitted) |
 | `size` | `number` | `120` | Width/height in pixels |
+| `label` | `string` | `text` | Accessible name (exposed via ARIA `progressbar`) |
+| `renderer` | `auto` \| `webgpu` \| `webgl` | `auto` | Force a backend |
 
-- **`text`** — Different text produces a completely different magic circle. Use it to visually distinguish loading states (e.g. `"Uploading"` vs `"Processing"`).
-- **`progress`** — Set `0` to `1` to animate layers sequentially. Omit entirely for a looping pulse animation.
-- **`size`** — SVG scales cleanly to any size.
-
-#### Methods
+### Methods, properties & events
 
 ```js
 const el = document.querySelector('magic-loading');
 
-// Trigger burst completion animation
+el.value = 0.8;            // update progress (reflects to attribute)
+el.indeterminate = true;   // switch to spinner mode
+el.text = 'Almost done';   // regenerate the circle
+
+// Fires when a GPU backend mounts; detail.renderer is 'webgpu' | 'webgl'
+el.addEventListener('ready', (e) => console.log(e.detail.renderer));
+
+// Play the completion burst, then dispatch a `complete` event
+el.addEventListener('complete', () => console.log('done!'));
 await el.complete();
-```
 
-#### Dynamic Updates
-
-```js
-const el = document.querySelector('magic-loading');
-
-// Update progress
-el.setAttribute('progress', '0.8');
-
-// Change text → regenerates the entire circle
-el.setAttribute('text', 'Almost done...');
-
-// Switch to indeterminate mode
-el.removeAttribute('progress');
+console.log(el.activeRenderer); // 'webgpu' | 'webgl' | null
 ```
 
 ### Programmatic API
 
-For more control, use `create()`:
+`create()` mounts a `<magic-loading>` and returns the element itself — the element *is* the instance, so use standard DOM properties and events.
 
 ```js
 import { create } from '@yeonseong/magic-loading';
 
-// Mount into a container element
-const loader = create(document.getElementById('my-container'), {
+const el = create(document.getElementById('container'), {
   text: 'Loading...',
   size: 160,
-  progress: 0,      // optional: omit for indeterminate
+  value: 0,        // or: indeterminate: true
 });
 
-// Update progress (e.g. from fetch/upload callback)
-loader.setProgress(0.5);
-
-// Change text (regenerates the circle)
-loader.setText('Almost done...');
-
-// Burst completion animation (returns a Promise)
-await loader.complete();
-
-// Remove from DOM
-loader.destroy();
+el.value = 0.5;
+el.text = 'Almost done';
+await el.complete();
+el.remove();
 ```
+
+`create(container, options)` options: `{ text, size?, value?, max?, indeterminate?, label?, renderer? }`.
 
 ### CDN (no build step)
 
 ```html
 <script src="https://unpkg.com/@yeonseong/magic-loading/dist/index.global.js"></script>
-
 <div id="loader"></div>
-
 <script>
-  const loader = MagicLoading.create(
-    document.getElementById('loader'),
-    { text: 'Hello', size: 120 }
-  );
+  const el = MagicLoading.create(document.getElementById('loader'), { text: 'Hello', size: 160 });
 </script>
 ```
 
-### Framework Examples
-
-#### React
+### Framework examples
 
 ```jsx
+// React
 import '@yeonseong/magic-loading';
-
-function Loader({ text, progress }) {
-  return <magic-loading text={text} progress={progress} size={120} />;
+function Loader({ text, value }) {
+  return <magic-loading text={text} value={value} size={160} />;
 }
 ```
 
-#### Vue
-
 ```vue
-<script setup>
-import '@yeonseong/magic-loading';
-</script>
-
+<!-- Vue -->
+<script setup>import '@yeonseong/magic-loading';</script>
 <template>
-  <magic-loading :text="text" :progress="progress" size="120" />
+  <magic-loading :text="text" :value="value" size="160" />
 </template>
-```
-
-#### Svelte
-
-```svelte
-<script>
-  import '@yeonseong/magic-loading';
-  export let text;
-  export let progress;
-</script>
-
-<magic-loading {text} {progress} size="120" />
 ```
 
 ## Customization
 
-Override colors with CSS custom properties:
+Override colors with CSS custom properties — they feed the shader live (via a `MutationObserver` on the host).
 
 ```css
 magic-loading {
-  --ml-color-primary: #ff6b6b;
-  --ml-color-secondary: #ffd93d;
-  --ml-color-glow: #ff6b6b;
+  --ml-color-primary: #ff6b6b;   /* rings, glyphs, central symbol */
+  --ml-color-secondary: #ffd93d; /* inner polygons */
+  --ml-color-glow: #ff6b6b;      /* energy core, shockwave */
 }
 ```
 
-| Property | Default | Description |
-|----------|---------|-------------|
-| `--ml-color-primary` | Auto (from text hash) | Ring strokes, glyphs, center symbol |
-| `--ml-color-secondary` | Auto (from text hash) | Inner polygon strokes |
-| `--ml-color-glow` | Auto (from text hash) | Glow filter color |
+By default colors are deterministically derived from the text hash, so each text gets its own palette.
 
-By default, colors are deterministically derived from the text hash — each text gets its own unique color palette. Use CSS custom properties to override when you need brand-consistent colors.
+## Animation modes
 
-### Scoped overrides
+- **Determinate** (`value` set): rings inscribe via the draw-on, then activate sequentially as `value/max` rises; rotation accelerates and bloom intensifies.
+- **Indeterminate** (`indeterminate` / `value` omitted): looping pulse with constant rotation, orbiting sparks and fbm energy distortion.
+- **Burst** (`.complete()`): a ~0.8s climax — full brightness, an expanding shockwave ring and flash, then fade-out. The returned Promise resolves and a `complete` event fires.
 
-```css
-/* All loaders on the page */
-magic-loading {
-  --ml-color-primary: #00ffcc;
-}
+## How it works
 
-/* Only loaders inside .dark-panel */
-.dark-panel magic-loading {
-  --ml-color-primary: #ff00ff;
-  --ml-color-secondary: #8800ff;
-}
-```
+1. Input text is hashed with FNV-1a into deterministic parameters (ring count, polygon sides, glyph set, colors, rotation directions).
+2. The magic circle is rendered procedurally in a single fullscreen fragment shader (SDF rings + dashes, polygons, energy core, fbm distortion, orbiting sparks, neon bloom + tonemap).
+3. Glyphs are drawn to a Canvas2D atlas texture and sampled in the shader, tinted per ring.
+4. The same WGSL (WebGPU) and GLSL (WebGL2) shaders share one animation timeline; the renderer prefers WebGPU and falls back to WebGL2.
 
-## Animation Modes
+## Browser support
 
-### Determinate (`progress` set)
+Requires WebGPU **or** WebGL2 (effectively all modern browsers). When neither is available, the element degrades gracefully to a quiet CSS pulse rather than a magic circle.
 
-Layers activate sequentially as progress increases from 0 to 1:
+## Migrating from 0.2.x (breaking)
 
-| Progress | Effect |
-|----------|--------|
-| 0% | All layers dim (0.15 opacity), slow rotation |
-| ~25% | Outer ring fully visible |
-| ~50% | Second ring activates, glow intensifies |
-| ~75% | Inner polygon appears |
-| 100% | Everything at full brightness, fast rotation |
+`0.3.0` replaces the SVG renderer with GPU shaders and modernizes the API:
 
-### Indeterminate (`progress` omitted)
-
-All layers pulse with a sine-wave rhythm. Constant rotation, gentle glow oscillation.
-
-### Burst (`.complete()`)
-
-A ~0.5s flash — all layers max brightness, rotation accelerates, glow flares to 3x, then fades out.
-
-## How It Works
-
-1. Input text is hashed with FNV-1a to produce deterministic parameters
-2. Parameters control: ring count, polygon sides, glyph set (runes / alchemy / zodiac / geometric), colors, rotation directions
-3. SVG is generated with concentric rings, glyphs, inner polygons, and a central symbol
-4. Animation adapts to progress — layers activate sequentially, rotation accelerates, glow intensifies
-
-## Glyph Sets
-
-| Set | Symbols |
-|-----|---------|
-| Elder Futhark | ᚠ ᚢ ᚦ ᚨ ᚱ ᚲ ᚷ ᚹ ... |
-| Alchemy | ☉ ☽ ☿ ♀ ♂ ♃ ♄ △ ... |
-| Zodiac | ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ... |
-| Geometric | ✡ ⬡ ◈ △ ☆ ✧ ◇ ◉ ... |
-
-The glyph set is automatically selected based on text hash. Each text produces a unique combination.
+- **`progress` → `value` / `indeterminate`.** Use `value` (`0..max`) for determinate and the boolean `indeterminate` attribute for spinner mode. The `progress` attribute and `setProgress()` still work as deprecated aliases.
+- **`create()` returns the element**, not a wrapper. Use `el.value = …`, `el.text = …`, `el.remove()`. `setProgress()` / `setText()` / `destroy()` remain as deprecated aliases.
+- **`generateMagicCircle` export removed** (it was SVG-only).
+- **No SVG fallback** — rendering now requires WebGPU or WebGL2.
 
 ## License
 

@@ -21,6 +21,11 @@ const GLYPH_SETS: string[][] = [
   ],
 ];
 
+/** Return the full glyph set (24 symbols) for a given set index. */
+export function glyphSet(setIndex: number): string[] {
+  return GLYPH_SETS[setIndex % GLYPH_SETS.length];
+}
+
 export function pickGlyphs(setIndex: number, count: number, seed: number): string[] {
   const set = GLYPH_SETS[setIndex % GLYPH_SETS.length];
   const result: string[] = [];

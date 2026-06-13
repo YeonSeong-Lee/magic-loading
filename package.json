@@ -1,7 +1,7 @@
 {
   "name": "@yeonseong/magic-loading",
-  "version": "0.2.2",
-  "description": "Transform boring loading spinners into unique fantasy magic circles generated from text",
+  "version": "0.3.0",
+  "description": "Transform boring loading spinners into flashy WebGPU/WebGL magic circles generated from text",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -25,7 +25,8 @@
     "spinner",
     "magic-circle",
     "web-component",
-    "svg",
+    "webgpu",
+    "webgl",
     "fantasy"
   ],
   "license": "MIT",
