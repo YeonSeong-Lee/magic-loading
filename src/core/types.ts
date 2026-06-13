@@ -1,11 +1,16 @@
 export interface MagicCircleParams {
-  ringCount: number;
-  polygonSides: number;
+  /** Central star points (5..7). */
+  starPoints: number;
+  /** Teeth on the inner sawtooth ring. */
+  teethCount: number;
+  /** Glyph count for the two dense rune bands [inner, outer]. */
+  bandGlyphCounts: [number, number];
+  /** Atlas start cell for each band [inner, outer]. */
+  bandGlyphStarts: [number, number];
   glyphSetIndex: number;
-  glyphsPerRing: number[];
   primaryHue: number;
   secondaryHue: number;
-  centralSymbolIndex: number;
+  /** Rotation direction (±1) per group: [star, teeth, band0, band1]. */
   rotationDirections: number[];
   seed: number;
 }

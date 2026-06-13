@@ -13,28 +13,29 @@ export function hashToParams(text: string): MagicCircleParams {
   const h1 = fnv1a(text);
   const h2 = fnv1a(text + '\x00');
 
-  const ringCount = 2 + (h1 % 3);
-  const polygonSides = 3 + ((h1 >>> 2) % 6);
+  const starPoints = 5 + (h1 % 3); // 5..7
+  const teethCount = 12 + ((h1 >>> 3) % 13); // 12..24
   const glyphSetIndex = (h1 >>> 5) & 0x03;
   const primaryHue = h1 % 360;
   const secondaryHue = h2 % 360;
-  const centralSymbolIndex = (h1 >>> 8) % 24;
 
-  const glyphsPerRing: number[] = [];
+  const band0Count = 28 + (h2 % 9); // 28..36
+  const band1Count = 36 + ((h2 >>> 4) % 13); // 36..48
+
+  // Per-group rotation directions: [star, teeth, band0, band1].
   const rotationDirections: number[] = [];
-  for (let i = 0; i < ringCount; i++) {
-    glyphsPerRing.push(6 + ((h2 >>> (i * 3)) % 7));
+  for (let i = 0; i < 4; i++) {
     rotationDirections.push((h2 >>> (i + 16)) & 1 ? 1 : -1);
   }
 
   return {
-    ringCount,
-    polygonSides,
+    starPoints,
+    teethCount,
+    bandGlyphCounts: [band0Count, band1Count],
+    bandGlyphStarts: [h1 % 24, (h1 + 1) % 24],
     glyphSetIndex,
-    glyphsPerRing,
     primaryHue,
     secondaryHue,
-    centralSymbolIndex,
     rotationDirections,
     seed: h1,
   };

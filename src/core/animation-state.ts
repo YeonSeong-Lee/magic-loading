@@ -1,15 +1,18 @@
 import type { MagicCircleParams, AnimationState } from './types.js';
 
-export const REVEAL_DURATION = 0.8; // seconds for the draw-on inscription
+export const REVEAL_DURATION = 0.9; // seconds for the draw-on inscription
 
-export function createState(params: MagicCircleParams): AnimationState {
+/** Rotating groups: [star, teeth, band0, band1]. */
+export const GROUP_COUNT = 4;
+
+export function createState(_params: MagicCircleParams): AnimationState {
   return {
     value: 0,
     max: 1,
     indeterminate: true,
-    ringOpacities: new Array(params.ringCount).fill(0.15),
-    ringRotations: new Array(params.ringCount).fill(0),
-    ringRotationSpeeds: new Array(params.ringCount).fill(10),
+    ringOpacities: new Array(GROUP_COUNT).fill(0.15),
+    ringRotations: new Array(GROUP_COUNT).fill(0),
+    ringRotationSpeeds: new Array(GROUP_COUNT).fill(10),
     glowIntensity: 0,
     corePulse: 0,
     polyOpacity: 0.15,
@@ -20,8 +23,8 @@ export function createState(params: MagicCircleParams): AnimationState {
 }
 
 /**
- * Advance the animation one frame. Mirrors the original SVG Animator timing so
- * both backends (and any future renderer) share a single source of truth.
+ * Advance the animation one frame. Shared by both shader backends so timing is
+ * identical. `ringOpacities`/`ringRotations` index the four groups.
  */
 export function computeAnimationState(
   params: MagicCircleParams,
@@ -45,24 +48,21 @@ function progressOf(s: AnimationState): number {
 
 function updateDeterminate(params: MagicCircleParams, s: AnimationState, dt: number): void {
   const p = progressOf(s);
-  const { ringCount } = params;
 
-  for (let i = 0; i < ringCount; i++) {
-    const threshold = (i + 1) / (ringCount + 2);
-    const ringP = Math.max(0, Math.min(1, (p - threshold * 0.5) / (1 - threshold * 0.5)));
-    s.ringOpacities[i] = 0.15 + 0.85 * ringP;
+  for (let i = 0; i < GROUP_COUNT; i++) {
+    const threshold = (i + 1) / (GROUP_COUNT + 2);
+    const groupP = Math.max(0, Math.min(1, (p - threshold * 0.5) / (1 - threshold * 0.5)));
+    s.ringOpacities[i] = 0.15 + 0.85 * groupP;
   }
 
-  const baseSpeed = 10 + 40 * p;
-  for (let i = 0; i < ringCount; i++) {
-    s.ringRotationSpeeds[i] = baseSpeed * (1 - i * 0.15);
+  const baseSpeed = 8 + 34 * p;
+  for (let i = 0; i < GROUP_COUNT; i++) {
+    s.ringRotationSpeeds[i] = baseSpeed * (1 - i * 0.12);
     s.ringRotations[i] += s.ringRotationSpeeds[i] * dt * params.rotationDirections[i];
   }
 
   s.glowIntensity = p * p;
   s.corePulse = p * p;
-  s.polyOpacity = 0.15 + 0.85 * Math.max(0, Math.min(1, (p - 0.5) * 2));
-  s.centerOpacity = 0.15 + 0.85 * p;
 }
 
 function updateIndeterminate(
@@ -71,22 +71,14 @@ function updateIndeterminate(
   now: number,
   dt: number,
 ): void {
-  const { ringCount } = params;
   const time = now / 1000;
-
-  for (let i = 0; i < ringCount; i++) {
-    const phase = (i * Math.PI * 2) / ringCount;
-    s.ringOpacities[i] = 0.3 + 0.4 * Math.sin(time * Math.PI + phase);
+  for (let i = 0; i < GROUP_COUNT; i++) {
+    const phase = (i * Math.PI * 2) / GROUP_COUNT;
+    s.ringOpacities[i] = 0.45 + 0.35 * Math.sin(time * Math.PI * 0.8 + phase);
+    s.ringRotations[i] += 16 * dt * params.rotationDirections[i];
   }
-
-  for (let i = 0; i < ringCount; i++) {
-    s.ringRotations[i] += 20 * dt * params.rotationDirections[i];
-  }
-
-  s.glowIntensity = 0.3 + 0.3 * Math.sin(time * Math.PI * 0.5);
+  s.glowIntensity = 0.35 + 0.25 * Math.sin(time * Math.PI * 0.5);
   s.corePulse = 0.5 + 0.5 * Math.sin(time * Math.PI * 0.5);
-  s.polyOpacity = 0.3 + 0.3 * Math.sin(time * Math.PI * 0.7);
-  s.centerOpacity = 0.4 + 0.3 * Math.sin(time * Math.PI * 0.3);
 }
 
 function updateBurst(params: MagicCircleParams, s: AnimationState, dt: number): void {
@@ -96,26 +88,20 @@ function updateBurst(params: MagicCircleParams, s: AnimationState, dt: number): 
   if (bp >= 1) {
     const fadeP = Math.min(1, (bp - 1) / 0.3);
     const alpha = 1 - fadeP;
-    for (let i = 0; i < params.ringCount; i++) {
+    for (let i = 0; i < GROUP_COUNT; i++) {
       s.ringOpacities[i] = alpha;
-      s.ringRotations[i] += 80 * dt * params.rotationDirections[i];
+      s.ringRotations[i] += 70 * dt * params.rotationDirections[i];
     }
     s.glowIntensity = 3 * alpha;
     s.corePulse = alpha;
-    s.polyOpacity = alpha;
-    s.centerOpacity = alpha;
-    if (bp >= 1.3) {
-      s.burstPhase = -1;
-    }
+    if (bp >= 1.3) s.burstPhase = -1;
     return;
   }
 
-  for (let i = 0; i < params.ringCount; i++) {
+  for (let i = 0; i < GROUP_COUNT; i++) {
     s.ringOpacities[i] = 1;
-    s.ringRotations[i] += (50 + 80 * bp) * dt * params.rotationDirections[i];
+    s.ringRotations[i] += (45 + 70 * bp) * dt * params.rotationDirections[i];
   }
   s.glowIntensity = 1 + 2 * bp;
   s.corePulse = 1;
-  s.polyOpacity = 1;
-  s.centerOpacity = 1;
 }

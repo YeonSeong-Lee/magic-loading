@@ -1,14 +1,11 @@
-// GLSL ES 3.00 shaders for the WebGL2 fallback backend.
-// Mirrors the WGSL in wgsl.ts. The magic circle is rendered procedurally on a
-// fullscreen quad: SDF rings + dashes, polygon(s), glyph-atlas sampling,
-// energy core, fbm distortion, orbiting sparks, draw-on reveal and a neon
-// bloom tonemap. Uniforms arrive as a flat 16×vec4 block (see uniforms.ts).
+// GLSL ES 3.00 shaders for the WebGL2 fallback. Mirrors wgsl.ts.
+// Reference-style magic circle: central star (pentagram-like) + knot ornaments,
+// an inner sawtooth/triangle ring, and two dense rune bands, all as clean
+// glowing strokes. Uniforms arrive as a flat 16×vec4 block (see uniforms.ts).
 
 export const VERT_GLSL = `#version 300 es
 in vec2 a_pos;
-void main() {
-  gl_Position = vec4(a_pos, 0.0, 1.0);
-}`;
+void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
 
 export const FRAG_GLSL = `#version 300 es
 precision highp float;
@@ -17,45 +14,95 @@ uniform vec4 uData[16];
 uniform sampler2D uAtlas;
 out vec4 fragColor;
 
+const float PI = 3.14159265;
+const float HALF_PI = 1.57079633;
 const float TAU = 6.28318530718;
 
-float hash11(float n) { return fract(sin(n) * 43758.5453123); }
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-float vnoise(vec2 x) {
-  vec2 i = floor(x); vec2 f = fract(x);
-  float a = hash21(i);
-  float b = hash21(i + vec2(1.0, 0.0));
-  float c = hash21(i + vec2(0.0, 1.0));
-  float d = hash21(i + vec2(1.0, 1.0));
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-float fbm(vec2 x) {
-  float v = 0.0; float a = 0.5;
-  for (int i = 0; i < 4; i++) { v += a * vnoise(x); x *= 2.0; a *= 0.5; }
-  return v;
+float triwave(float x) { return abs(fract(x) - 0.5) * 2.0; }
+
+float sdSegment(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h);
 }
 
-float glyphAlpha(vec2 pos, vec2 center, float cell, float hsize) {
-  vec2 local = (pos - center) / (2.0 * hsize) + 0.5;
+float circ(vec2 p, float r, float hw, float aa) {
+  float d = abs(length(p) - r);
+  return 1.0 - smoothstep(hw, hw + aa, d);
+}
+
+float swp(float ang, float lr) {
+  if (lr >= 0.999) return 1.0;
+  float an = (ang + PI) / TAU;
+  return smoothstep(lr + 0.03, lr - 0.03, an);
+}
+
+// Sample the glyph atlas (8×3 grid) at a slot, oriented so the glyph faces outward.
+float glyphAlpha(vec2 pos, vec2 center, float cell, float hsize, float ang) {
+  vec2 d = pos - center;
+  float c = cos(ang), s = sin(ang);
+  vec2 rd = vec2(c * d.x + s * d.y, -s * d.x + c * d.y);
+  vec2 local = rd / (2.0 * hsize) + 0.5;
   if (local.x < 0.0 || local.x > 1.0 || local.y < 0.0 || local.y > 1.0) return 0.0;
   float col = mod(cell, 8.0);
   float row = floor(cell / 8.0);
   vec2 uv = vec2((col + local.x) / 8.0, (row + (1.0 - local.y)) / 3.0);
-  return texture(uAtlas, uv).a;
+  return textureLod(uAtlas, uv, 0.0).a;
 }
 
-float polygonMask(vec2 p, float r, float n, float rot, float aa) {
-  float a = atan(p.y, p.x) + rot;
-  float seg = TAU / n;
-  float dd = cos(floor(0.5 + a / seg) * seg - a) * length(p);
-  float edge = r * cos(seg * 0.5);
-  float dist = abs(dd - edge);
-  return 1.0 - smoothstep(0.011, 0.011 + aa, dist);
+float starMask(vec2 p, float R, int N, float rot, float aa) {
+  int stp = N / 2;
+  float best = 1e9;
+  for (int i = 0; i < 7; i++) {
+    if (i >= N) break;
+    float a0 = rot + TAU * float(i) / float(N);
+    float a1 = rot + TAU * float((i + stp) - ((i + stp) / N) * N) / float(N);
+    vec2 A = R * vec2(cos(a0), sin(a0));
+    vec2 B = R * vec2(cos(a1), sin(a1));
+    best = min(best, sdSegment(p, A, B));
+  }
+  return 1.0 - smoothstep(0.012, 0.012 + aa, best);
+}
+
+float knotMask(vec2 p, float R, int N, float rot, float aa) {
+  float m = 0.0;
+  for (int i = 0; i < 7; i++) {
+    if (i >= N) break;
+    float a = rot + TAU * float(i) / float(N);
+    vec2 c = R * vec2(cos(a), sin(a));
+    float d = abs(length(p - c) - 0.02);
+    m = max(m, 1.0 - smoothstep(0.006, 0.006 + aa, d));
+  }
+  return m;
+}
+
+float teethMask(vec2 p, float rIn, float rOut, float count, float rot, float aa) {
+  float a = atan(p.y, p.x) - rot;
+  float tw = triwave(a / TAU * count);
+  float f = mix(rOut, rIn, tw);
+  float d = abs(length(p) - f);
+  return 1.0 - smoothstep(0.009, 0.009 + aa, d);
+}
+
+vec3 bandDraw(vec2 p, float baseAng, float rin, float rout, float mid, float count,
+              float start, float rot, vec3 col, float op, float lr, float aa) {
+  vec3 e = vec3(0.0);
+  float sw = swp(baseAng, lr);
+  e += col * circ(p, rin, 0.009, aa) * op * sw;
+  e += col * circ(p, rout, 0.009, aa) * op * sw;
+  int cnt = int(count + 0.5);
+  float gsize = (rout - rin) * 0.40;
+  for (int j = 0; j < 48; j++) {
+    if (j >= cnt) break;
+    float a = TAU * float(j) / count + rot;
+    vec2 gp = mid * vec2(cos(a), sin(a));
+    float cell = mod(start + float(j) * 7.0, 24.0);
+    float ga = glyphAlpha(p, gp, cell, gsize, a - HALF_PI);
+    float gAng = mod(a, TAU) / TAU;
+    float gg = (lr >= 0.999) ? 1.0 : smoothstep(lr + 0.04, lr - 0.04, gAng);
+    e += col * ga * op * gg * 1.25;
+  }
+  return e;
 }
 
 void main() {
@@ -63,117 +110,55 @@ void main() {
   float iTime = uData[0].z;
   float iReveal = uData[1].x;
   float iBurst = uData[1].y;
-  float iGlow = uData[1].z;
   float iCore = uData[1].w;
-  int ringCount = int(uData[2].x + 0.5);
-  float polySides = uData[2].y;
-  float polyR = uData[2].z;
-  float polyOp = uData[2].w;
-  vec3 colP = uData[3].xyz;
-  float distort = uData[3].w;
-  vec3 colS = uData[4].xyz;
-  float reduced = uData[4].w;
-  vec3 colG = uData[5].xyz;
-  float centerOp = uData[5].w;
-  float centerCell = uData[11].x;
-  float exposure = uData[11].y;
-  float sparkSeed = uData[11].w;
-
-  float ringRad[4]; float ringRot[4]; float ringOp[4]; float glyphCnt[4]; float glyphStart[4];
-  ringRad[0] = uData[6].x; ringRad[1] = uData[6].y; ringRad[2] = uData[6].z; ringRad[3] = uData[6].w;
-  ringRot[0] = uData[7].x; ringRot[1] = uData[7].y; ringRot[2] = uData[7].z; ringRot[3] = uData[7].w;
-  ringOp[0] = uData[8].x; ringOp[1] = uData[8].y; ringOp[2] = uData[8].z; ringOp[3] = uData[8].w;
-  glyphCnt[0] = uData[9].x; glyphCnt[1] = uData[9].y; glyphCnt[2] = uData[9].z; glyphCnt[3] = uData[9].w;
-  glyphStart[0] = uData[10].x; glyphStart[1] = uData[10].y; glyphStart[2] = uData[10].z; glyphStart[3] = uData[10].w;
+  vec3 colP = uData[2].xyz;
+  float exposure = uData[2].w;
+  vec3 colS = uData[3].xyz;
+  vec3 colG = uData[4].xyz;
+  int starN = int(uData[5].x + 0.5);
+  float starR = uData[5].y, starRot = uData[5].z, knotR = uData[5].w;
+  float teethCount = uData[6].x, teethIn = uData[6].y, teethOut = uData[6].z, teethRot = uData[6].w;
+  float b0Count = uData[7].x, b0In = uData[7].y, b0Out = uData[7].z, b0Rot = uData[7].w;
+  float b1Count = uData[8].x, b1In = uData[8].y, b1Out = uData[8].z, b1Rot = uData[8].w;
+  float b0Mid = uData[9].x, b1Mid = uData[9].y, b0Start = uData[9].z, b1Start = uData[9].w;
+  float starCircle = uData[10].x, rim = uData[10].y;
+  float b0Op = uData[11].x, b1Op = uData[11].y, teethOp = uData[11].z, starOp = uData[11].w;
 
   vec2 p = (gl_FragCoord.xy / iRes) * 2.0 - 1.0;
   float r = length(p);
   float baseAng = atan(p.y, p.x);
-  float aaW = (2.0 / iRes.y) * 1.5; // derivative-free antialias width
+  float aaW = (2.0 / iRes.y) * 1.5;
 
-  float warp = fbm(p * 3.0 + iTime * 0.4);
-  vec2 pd = p + (warp - 0.5) * distort * 0.06;
+  float lrStar = clamp(iReveal * 5.0, 0.0, 1.0);
+  float lrTeeth = clamp(iReveal * 5.0 - 1.0, 0.0, 1.0);
+  float lrB0 = clamp(iReveal * 5.0 - 2.0, 0.0, 1.0);
+  float lrB1 = clamp(iReveal * 5.0 - 3.0, 0.0, 1.0);
 
   vec3 emis = vec3(0.0);
 
-  for (int i = 0; i < 4; i++) {
-    if (i >= ringCount) break;
-    float rr = ringRad[i];
-    float rot = ringRot[i];
-    float op = max(ringOp[i], 0.0);
+  // Central star + knots (secondary accent) + circumscribed circle (primary)
+  float starFade = (iReveal >= 0.999) ? 1.0 : smoothstep(0.0, 0.4, lrStar);
+  emis += colS * (starMask(p, starR, starN, starRot, aaW) + knotMask(p, knotR, starN, starRot, aaW)) * starOp * starFade;
+  emis += colP * circ(p, starCircle, 0.010, aaW) * starOp * swp(baseAng, lrStar);
 
-    float localReveal = clamp(iReveal * float(ringCount + 1) - float(i), 0.0, 1.0);
-    float aNorm = (baseAng + 3.14159265) / TAU;
-    float gate = smoothstep(localReveal + 0.03, localReveal - 0.03, aNorm);
-    if (iReveal >= 0.999) gate = 1.0;
+  // Inner sawtooth / triangle ring
+  emis += colP * teethMask(p, teethIn, teethOut, teethCount, teethRot, aaW) * teethOp * swp(baseAng, lrTeeth);
 
-    float d = abs(length(pd) - rr);
-    float line = 1.0 - smoothstep(0.012, 0.012 + aaW, d);
-    float halo = exp(-d * 55.0);
+  // Two dense rune bands
+  emis += bandDraw(p, baseAng, b0In, b0Out, b0Mid, b0Count, b0Start, b0Rot, colP, b0Op, lrB0, aaW);
+  emis += bandDraw(p, baseAng, b1In, b1Out, b1Mid, b1Count, b1Start, b1Rot, colP, b1Op, lrB1, aaW);
+  emis += colP * circ(p, rim, 0.011, aaW) * b1Op * swp(baseAng, lrB1);
 
-    float even = mod(float(i), 2.0);
-    float dashCount = even < 0.5 ? 18.0 : 30.0;
-    float ratio = even < 0.5 ? 0.65 : 0.4;
-    float angR = atan(pd.y, pd.x) - rot;
-    float td = fract(angR / TAU * dashCount);
-    float dash = smoothstep(ratio + 0.06, ratio - 0.06, td) * 0.6 + 0.4;
-
-    float flick = 0.85 + 0.15 * fbm(p * 5.0 + iTime + float(i));
-    emis += colP * (line + halo * 0.5) * op * dash * gate * flick;
-
-    int gcount = int(glyphCnt[i] + 0.5);
-    float gc = glyphCnt[i];
-    float start = glyphStart[i];
-    for (int j = 0; j < 12; j++) {
-      if (j >= gcount) break;
-      float ga = TAU * float(j) / gc + rot;
-      vec2 gp = rr * vec2(cos(ga), sin(ga));
-      float cell = mod(start + float(j) * 7.0, 24.0);
-      float a2 = glyphAlpha(pd, gp, cell, 0.05);
-      float gAng = mod(ga, TAU) / TAU;
-      float gGate = smoothstep(localReveal + 0.05, localReveal - 0.05, gAng);
-      if (iReveal >= 0.999) gGate = 1.0;
-      emis += colP * a2 * op * gGate * 1.3;
-    }
-  }
-
-  // Inner polygon(s)
-  float revealPoly = iReveal >= 0.999 ? 1.0 : smoothstep(0.5, 0.85, iReveal);
-  float poly = polygonMask(pd, polyR, polySides, iTime * 0.1, aaW);
-  if (polySides >= 4.0) poly += polygonMask(pd, polyR * 0.7, polySides, TAU / polySides * 0.5 - iTime * 0.1, aaW);
-  emis += colS * poly * polyOp * revealPoly;
-
-  // Energy core
-  emis += colG * exp(-r * r * 18.0) * iCore * 1.4;
-  emis += colG * exp(-r * r * 120.0) * (0.4 + iCore);
-
-  // Central glyph
-  float cA = glyphAlpha(pd, vec2(0.0), centerCell, 0.085);
-  emis += colP * cA * centerOp * 1.5;
-
-  // Orbiting sparks / embers
-  if (reduced < 0.5) {
-    for (int i = 0; i < 24; i++) {
-      float fi = float(i);
-      float h = hash11(fi + sparkSeed * 97.0);
-      float h2 = hash11(fi * 1.7 + 3.3);
-      float orbitR = mix(0.3, 0.95, h);
-      float speed = mix(0.2, 0.8, h2) * (mod(fi, 2.0) < 0.5 ? 1.0 : -1.0);
-      float ang = iTime * speed + h * TAU;
-      vec2 sp = orbitR * vec2(cos(ang), sin(ang));
-      float dd = length(p - sp);
-      float life = 0.5 + 0.5 * sin(iTime * 2.0 + h * 10.0);
-      emis += colP * exp(-dd * dd * 900.0) * life * (0.4 + iGlow);
-    }
-  }
+  // Subtle center glow for life
+  emis += colG * exp(-r * r * 40.0) * iCore * 0.35;
 
   // Completion shockwave + flash
   if (iBurst >= 0.0) {
     float bp = iBurst;
-    float shockR = clamp(bp, 0.0, 1.3) * 1.15;
+    float shockR = clamp(bp, 0.0, 1.3) * 0.95;
     float sd = abs(r - shockR);
-    emis += colG * exp(-sd * sd * 110.0) * max(0.0, 1.0 - bp * 0.7) * 2.2;
-    emis += colG * max(0.0, 0.35 - bp) * 2.0;
+    emis += colG * exp(-sd * sd * 130.0) * max(0.0, 1.0 - bp * 0.7) * 2.0;
+    emis += colG * max(0.0, 0.3 - bp) * 1.8;
   }
 
   vec3 col = vec3(1.0) - exp(-emis * exposure);
