@@ -1,15 +1,20 @@
 export type {
   MagicCircleParams,
   MagicLoadingOptions,
-  AnimationState,
   MagicLoadingInstance,
+  AnimationState,
+  RendererKind,
+  RGB,
 } from './core/types.js';
 
 export { hashToParams } from './core/hash.js';
-export { generateMagicCircle } from './core/generator.js';
-export { MagicLoadingElement, registerComponent } from './component/magic-loading.js';
+export {
+  MagicLoadingElement,
+  registerComponent,
+  defineMagicLoading,
+} from './component/magic-loading.js';
 export { create } from './api/programmatic.js';
 
-// Auto-register Web Component
+// Auto-register the Web Component on import.
 import { registerComponent } from './component/magic-loading.js';
 registerComponent();

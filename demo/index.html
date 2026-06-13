@@ -9,15 +9,15 @@
     body {
       margin: 0;
       min-height: 100vh;
-      background: #0a0a1a;
+      background: #07071a;
       color: #e0e0e0;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       padding: 2rem;
     }
-    h1 { text-align: center; color: #9090ff; margin-bottom: 0.5rem; }
+    h1 { text-align: center; color: #9aa0ff; margin-bottom: 0.25rem; }
     h2 { color: #7878cc; margin-top: 2rem; }
     h3 { color: #6868bb; margin-top: 1.5rem; font-size: 1rem; }
-    .subtitle { text-align: center; color: #666; margin-bottom: 0.5rem; }
+    .subtitle { text-align: center; color: #888; margin: 0 0 0.5rem; }
     .links { text-align: center; margin-bottom: 2rem; }
     .links a { color: #7878cc; text-decoration: none; margin: 0 0.5rem; }
     .links a:hover { text-decoration: underline; }
@@ -26,120 +26,57 @@
       max-width: 900px;
       margin: 0 auto 2rem;
       padding: 1.5rem;
-      background: #12122a;
+      background: #11112a;
       border-radius: 12px;
       border: 1px solid #2a2a4a;
     }
-    .desc {
-      color: #888;
-      font-size: 0.85rem;
-      margin: 0.25rem 0 1rem;
-    }
+    .desc { color: #888; font-size: 0.85rem; margin: 0.25rem 0 1rem; }
 
-    .gallery {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1.5rem;
-      justify-content: center;
-    }
-    .gallery-item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .gallery-item span {
-      font-size: 0.85rem;
-      color: #888;
-    }
+    .gallery { display: flex; flex-wrap: wrap; gap: 1.5rem; justify-content: center; }
+    .gallery-item { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+    .gallery-item span { font-size: 0.85rem; color: #888; }
 
-    .controls {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      align-items: center;
-    }
-    .controls label {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      width: 100%;
-      max-width: 500px;
-    }
+    .controls { display: flex; flex-direction: column; gap: 1rem; align-items: center; }
+    .controls label { display: flex; align-items: center; gap: 0.75rem; width: 100%; max-width: 500px; }
     .controls label span { min-width: 80px; }
     .controls input[type="range"] { flex: 1; }
     .controls input[type="text"] {
-      flex: 1;
-      padding: 0.4rem 0.6rem;
-      background: #1a1a3a;
-      border: 1px solid #3a3a5a;
-      border-radius: 6px;
-      color: #e0e0e0;
-      font-size: 1rem;
+      flex: 1; padding: 0.4rem 0.6rem; background: #1a1a3a;
+      border: 1px solid #3a3a5a; border-radius: 6px; color: #e0e0e0; font-size: 1rem;
     }
-    .controls button {
-      padding: 0.5rem 1.5rem;
-      background: #4040aa;
-      color: white;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.9rem;
+    .controls button, .seg button {
+      padding: 0.5rem 1.25rem; background: #4040aa; color: white;
+      border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem;
     }
-    .controls button:hover { background: #5050cc; }
+    .controls button:hover, .seg button:hover { background: #5050cc; }
+    .seg button.active { background: #7a5cff; }
 
-    .interactive-preview {
-      display: flex;
-      justify-content: center;
-      margin: 1rem 0;
+    .interactive-preview { display: flex; justify-content: center; margin: 1rem 0; }
+    .badge {
+      display: inline-block; font-size: 0.75rem; letter-spacing: 0.05em;
+      padding: 0.2rem 0.6rem; border-radius: 999px; background: #1f1f44;
+      border: 1px solid #3a3a6a; color: #9ad; text-transform: uppercase;
     }
 
     pre {
-      background: #1a1a3a;
-      border: 1px solid #2a2a4a;
-      border-radius: 8px;
-      padding: 1rem;
-      overflow-x: auto;
-      font-size: 0.85rem;
-      color: #c8c8e8;
-      line-height: 1.5;
-      margin: 0.75rem 0;
+      background: #1a1a3a; border: 1px solid #2a2a4a; border-radius: 8px;
+      padding: 1rem; overflow-x: auto; font-size: 0.85rem; color: #c8c8e8;
+      line-height: 1.5; margin: 0.75rem 0;
     }
-    code {
-      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    code { font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace; }
+    p code, li code, td code {
+      background: #1a1a3a; padding: 0.15rem 0.4rem; border-radius: 4px;
+      font-size: 0.85em; color: #b0b0e0;
     }
-    p code, li code {
-      background: #1a1a3a;
-      padding: 0.15rem 0.4rem;
-      border-radius: 4px;
-      font-size: 0.85em;
-      color: #b0b0e0;
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th { text-align: left; }
+    th, td { padding: 0.5rem; border-bottom: 1px solid #1a1a3a; }
 
-    .color-pickers {
-      display: flex;
-      gap: 1rem;
-      justify-content: center;
-      flex-wrap: wrap;
-      margin-top: 0.5rem;
-    }
-    .color-pickers label {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.85rem;
-      color: #aaa;
-    }
+    .color-pickers { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 0.5rem; }
+    .color-pickers label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: #aaa; }
     .color-pickers input[type="color"] {
-      width: 32px;
-      height: 28px;
-      border: 1px solid #3a3a5a;
-      border-radius: 4px;
-      background: none;
-      cursor: pointer;
+      width: 32px; height: 28px; border: 1px solid #3a3a5a; border-radius: 4px; background: none; cursor: pointer;
     }
-
-    /* CSS override demo */
     .custom-colors {
       --ml-color-primary: #ff6b6b;
       --ml-color-secondary: #ffd93d;
@@ -149,10 +86,51 @@
 </head>
 <body>
   <h1>magic-loading</h1>
-  <p class="subtitle">Text-to-magic-circle loading indicator</p>
+  <p class="subtitle">Text → flashy WebGPU / WebGL magic circle loader</p>
   <div class="links">
     <a href="https://www.npmjs.com/package/@yeonseong/magic-loading">npm</a>
     <a href="https://github.com/YeonSeong-Lee/magic-loading">GitHub</a>
+  </div>
+
+  <!-- Game Effects / Interactive -->
+  <div class="demo-section">
+    <h2>Game Effects (Interactive)</h2>
+    <p class="desc">
+      Rendered on the GPU: a summoning <strong>draw-on</strong>, neon <strong>bloom</strong>,
+      a pulsing <strong>energy core</strong>, orbiting <strong>sparks</strong> with noise distortion,
+      and a <strong>shockwave burst</strong> on completion.
+      Active backend: <span class="badge" id="backend-badge">…</span>
+    </p>
+    <div class="interactive-preview" id="interactive-preview"></div>
+    <div class="controls">
+      <label>
+        <span>Text</span>
+        <input type="text" id="text-input" value="Summoning..." />
+      </label>
+      <label>
+        <span>Value</span>
+        <input type="range" id="progress-slider" min="0" max="100" value="50" />
+        <span id="progress-value" style="min-width:40px;text-align:right;">50%</span>
+      </label>
+      <label>
+        <span>Size</span>
+        <input type="range" id="size-slider" min="60" max="320" value="200" />
+        <span id="size-value" style="min-width:40px;text-align:right;">200</span>
+      </label>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; justify-content:center;">
+        <button id="indeterminate-btn">Toggle indeterminate</button>
+        <button id="complete-btn">Cast / Complete (burst)</button>
+      </div>
+      <div class="seg" style="display:flex; gap:0.5rem;">
+        <span style="align-self:center; color:#888; font-size:0.85rem;">Renderer</span>
+        <button data-r="auto" class="active">Auto</button>
+        <button data-r="webgpu">WebGPU</button>
+        <button data-r="webgl">WebGL</button>
+      </div>
+      <p class="desc" style="text-align:center;">
+        Animations honor <code>prefers-reduced-motion</code>: enable “Reduce motion” in your OS to see the calm, static fallback.
+      </p>
+    </div>
   </div>
 
   <!-- Deterministic Gallery -->
@@ -162,44 +140,17 @@
     <div class="gallery" id="gallery"></div>
   </div>
 
-  <!-- Interactive Demo -->
-  <div class="demo-section">
-    <h2>Interactive</h2>
-    <p class="desc">Try changing text and progress to see the effect in real time.</p>
-    <div class="interactive-preview" id="interactive-preview"></div>
-    <div class="controls">
-      <label>
-        <span>Text</span>
-        <input type="text" id="text-input" value="Loading..." />
-      </label>
-      <label>
-        <span>Progress</span>
-        <input type="range" id="progress-slider" min="0" max="100" value="50" />
-        <span id="progress-value" style="min-width:40px;text-align:right;">50%</span>
-      </label>
-      <label>
-        <span>Size</span>
-        <input type="range" id="size-slider" min="60" max="300" value="180" />
-        <span id="size-value" style="min-width:40px;text-align:right;">180</span>
-      </label>
-      <div style="display:flex; gap:0.5rem;">
-        <button id="indeterminate-btn">Indeterminate</button>
-        <button id="complete-btn">Complete (burst)</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Indeterminate Demo -->
   <div class="demo-section">
     <h2>Indeterminate Mode</h2>
-    <p class="desc">Omit the <code>progress</code> attribute for a looping pulse animation. Useful when total progress is unknown.</p>
+    <p class="desc">Add the <code>indeterminate</code> attribute (or omit <code>value</code>) for a looping pulse when total progress is unknown.</p>
     <div class="gallery" id="indeterminate-gallery"></div>
   </div>
 
   <!-- CSS Override Demo -->
   <div class="demo-section">
     <h2>CSS Custom Property Override</h2>
-    <p class="desc">By default, colors are derived from the text hash. Override with CSS custom properties for brand-consistent colors.</p>
+    <p class="desc">By default, colors are derived from the text hash. Override with CSS custom properties for brand-consistent colors — they drive the shader live.</p>
     <pre><code>magic-loading {
   --ml-color-primary: #ff6b6b;
   --ml-color-secondary: #ffd93d;
@@ -207,45 +158,16 @@
 }</code></pre>
     <div class="gallery">
       <div class="gallery-item custom-colors">
-        <magic-loading text="custom colors" size="140" progress="0.7"></magic-loading>
+        <magic-loading text="custom colors" size="160" value="0.7"></magic-loading>
         <span>Red / Gold</span>
       </div>
-      <div class="gallery-item" id="live-color-demo">
-      </div>
+      <div class="gallery-item" id="live-color-demo"></div>
     </div>
     <div class="color-pickers">
       <label>Primary <input type="color" id="pick-primary" value="#00ffcc" /></label>
       <label>Secondary <input type="color" id="pick-secondary" value="#8800ff" /></label>
       <label>Glow <input type="color" id="pick-glow" value="#00ffcc" /></label>
     </div>
-
-    <h3 style="margin-top:1.5rem;">CSS Properties</h3>
-    <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
-      <thead>
-        <tr style="border-bottom:1px solid #2a2a4a; text-align:left;">
-          <th style="padding:0.5rem;">Property</th>
-          <th style="padding:0.5rem;">Default</th>
-          <th style="padding:0.5rem;">Description</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr style="border-bottom:1px solid #1a1a3a;">
-          <td style="padding:0.5rem;"><code>--ml-color-primary</code></td>
-          <td style="padding:0.5rem;">Auto (hash)</td>
-          <td style="padding:0.5rem;">Ring strokes, glyphs, center symbol</td>
-        </tr>
-        <tr style="border-bottom:1px solid #1a1a3a;">
-          <td style="padding:0.5rem;"><code>--ml-color-secondary</code></td>
-          <td style="padding:0.5rem;">Auto (hash)</td>
-          <td style="padding:0.5rem;">Inner polygon strokes</td>
-        </tr>
-        <tr>
-          <td style="padding:0.5rem;"><code>--ml-color-glow</code></td>
-          <td style="padding:0.5rem;">Auto (hash)</td>
-          <td style="padding:0.5rem;">Glow filter color</td>
-        </tr>
-      </tbody>
-    </table>
   </div>
 
   <!-- Setup Guide -->
@@ -256,182 +178,169 @@
     <pre><code>npm install @yeonseong/magic-loading</code></pre>
 
     <h3>Web Component</h3>
-    <p class="desc">Import once, then use the <code>&lt;magic-loading&gt;</code> tag anywhere.</p>
     <pre><code>&lt;script type="module"&gt;
   import '@yeonseong/magic-loading';
 &lt;/script&gt;
 
-&lt;!-- Determinate: shows progress 0~1 --&gt;
-&lt;magic-loading text="Uploading..." progress="0.5" size="120"&gt;&lt;/magic-loading&gt;
+&lt;!-- Determinate: value 0..max (max defaults to 1) --&gt;
+&lt;magic-loading text="Uploading..." value="0.5" size="160"&gt;&lt;/magic-loading&gt;
 
-&lt;!-- Indeterminate: omit progress for pulsating loop --&gt;
-&lt;magic-loading text="Loading..." size="120"&gt;&lt;/magic-loading&gt;</code></pre>
+&lt;!-- Indeterminate spinner --&gt;
+&lt;magic-loading text="Loading..." indeterminate size="160"&gt;&lt;/magic-loading&gt;</code></pre>
 
     <h3>Programmatic API</h3>
-    <p class="desc">For dynamic control — update progress, change text, trigger completion.</p>
+    <p class="desc">The element <em>is</em> the instance — use standard DOM properties &amp; events.</p>
     <pre><code>import { create } from '@yeonseong/magic-loading';
 
-const loader = create(document.getElementById('container'), {
-  text: 'Loading...',
-  size: 160,
-  progress: 0,
+const el = create(document.getElementById('container'), {
+  text: 'Loading...', size: 160, value: 0,
 });
 
-loader.setProgress(0.5);       // update progress
-loader.setText('Almost done'); // regenerate circle
-await loader.complete();       // burst animation
-loader.destroy();              // remove from DOM</code></pre>
+el.value = 0.5;            // update progress (reflects to attribute)
+el.indeterminate = true;   // spinner mode
+el.text = 'Almost done';   // regenerate the circle
+
+el.addEventListener('complete', () => console.log('done!'));
+await el.complete();        // play burst, then fire `complete`
+
+el.remove();                // teardown</code></pre>
 
     <h3>CDN (no build step)</h3>
     <pre><code>&lt;script src="https://unpkg.com/@yeonseong/magic-loading/dist/index.global.js"&gt;&lt;/script&gt;
 &lt;script&gt;
-  const loader = MagicLoading.create(
+  const el = MagicLoading.create(
     document.getElementById('loader'),
-    { text: 'Hello', size: 120 }
+    { text: 'Hello', size: 160 }
   );
-&lt;/script&gt;</code></pre>
-
-    <h3>Framework Examples</h3>
-    <p class="desc">Works with any framework — just import and use.</p>
-    <pre><code>// React
-import '@yeonseong/magic-loading';
-function Loader({ text, progress }) {
-  return &lt;magic-loading text={text} progress={progress} size={120} /&gt;;
-}
-
-// Vue
-&lt;template&gt;
-  &lt;magic-loading :text="text" :progress="progress" size="120" /&gt;
-&lt;/template&gt;
-&lt;script setup&gt;
-import '@yeonseong/magic-loading';
 &lt;/script&gt;</code></pre>
   </div>
 
   <!-- Attributes Reference -->
   <div class="demo-section">
-    <h2>Attributes</h2>
-    <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+    <h2>Attributes &amp; Properties</h2>
+    <p class="desc">All attributes reflect to JS properties (e.g. <code>el.value = 0.6</code>).</p>
+    <table>
       <thead>
-        <tr style="border-bottom:1px solid #2a2a4a; text-align:left;">
-          <th style="padding:0.5rem;">Attribute</th>
-          <th style="padding:0.5rem;">Type</th>
-          <th style="padding:0.5rem;">Default</th>
-          <th style="padding:0.5rem;">Description</th>
+        <tr style="border-bottom:1px solid #2a2a4a;">
+          <th>Attribute</th><th>Type</th><th>Default</th><th>Description</th>
         </tr>
       </thead>
       <tbody>
-        <tr style="border-bottom:1px solid #1a1a3a;">
-          <td style="padding:0.5rem;"><code>text</code></td>
-          <td style="padding:0.5rem;">string</td>
-          <td style="padding:0.5rem;">-</td>
-          <td style="padding:0.5rem;">Text to hash into a unique magic circle (required)</td>
-        </tr>
-        <tr style="border-bottom:1px solid #1a1a3a;">
-          <td style="padding:0.5rem;"><code>progress</code></td>
-          <td style="padding:0.5rem;">number | null</td>
-          <td style="padding:0.5rem;">null</td>
-          <td style="padding:0.5rem;">0~1 for determinate. Omit for indeterminate pulsating mode</td>
-        </tr>
-        <tr>
-          <td style="padding:0.5rem;"><code>size</code></td>
-          <td style="padding:0.5rem;">number</td>
-          <td style="padding:0.5rem;">120</td>
-          <td style="padding:0.5rem;">Width and height in pixels</td>
-        </tr>
+        <tr><td><code>text</code></td><td>string</td><td>—</td><td>Text hashed into a unique magic circle (required)</td></tr>
+        <tr><td><code>value</code></td><td>number</td><td>0</td><td>Progress, 0..<code>max</code> (aligns with native <code>&lt;progress&gt;</code>)</td></tr>
+        <tr><td><code>max</code></td><td>number</td><td>1</td><td>Progress upper bound</td></tr>
+        <tr><td><code>indeterminate</code></td><td>boolean</td><td>false</td><td>Spinner mode (also implied when <code>value</code> is omitted)</td></tr>
+        <tr><td><code>size</code></td><td>number</td><td>120</td><td>Width &amp; height in pixels</td></tr>
+        <tr><td><code>label</code></td><td>string</td><td><code>text</code></td><td>Accessible name (exposed via ARIA <code>progressbar</code>)</td></tr>
+        <tr><td><code>renderer</code></td><td>auto·webgpu·webgl</td><td>auto</td><td>Force a backend (auto picks WebGPU, falls back to WebGL)</td></tr>
       </tbody>
     </table>
+    <h3>Events</h3>
+    <p class="desc"><code>ready</code> — fires when a GPU backend mounts (<code>detail.renderer</code>). <code>complete</code> — fires after the burst.</p>
+    <h3 style="color:#a86;">Deprecated (still works)</h3>
+    <p class="desc"><code>progress</code> attribute, and <code>setProgress()</code>/<code>setText()</code>/<code>destroy()</code> methods — prefer <code>value</code>/<code>indeterminate</code>, <code>el.text</code>, <code>el.remove()</code>.</p>
   </div>
 
   <script type="module">
-    import { create } from './dist/index.js';
+    import { create } from '../dist/index.js';
 
-    // Gallery: deterministic
-    const texts = ['Hello World', 'Loading...', 'Fetching data', 'Processing', '마법진', 'Abracadabra'];
-    const gallery = document.getElementById('gallery');
-    texts.forEach(text => {
-      const item = document.createElement('div');
-      item.className = 'gallery-item';
-      const container = document.createElement('div');
-      const label = document.createElement('span');
-      label.textContent = `"${text}"`;
-      item.appendChild(container);
-      item.appendChild(label);
-      gallery.appendChild(item);
-      create(container, { text, size: 120, progress: 0.6 });
-    });
-
-    // Interactive
+    // ---- Interactive / game effects ----
     const preview = document.getElementById('interactive-preview');
-    let currentSize = 180;
-    let loader = create(preview, { text: 'Loading...', size: currentSize, progress: 0.5 });
+    const badge = document.getElementById('backend-badge');
+    let currentSize = 200;
+    let rendererPref = 'auto';
+    let el;
 
-    function recreateLoader() {
-      loader.destroy();
-      preview.innerHTML = '';
-      const progressSlider = document.getElementById('progress-slider');
-      loader = create(preview, {
-        text: document.getElementById('text-input').value || ' ',
-        size: currentSize,
-        progress: Number(progressSlider.value) / 100,
-      });
+    function bindReady(node) {
+      node.addEventListener('ready', (e) => { badge.textContent = e.detail.renderer; });
+      badge.textContent = '…';
     }
 
-    document.getElementById('text-input').addEventListener('input', recreateLoader);
+    function recreate() {
+      if (el) el.remove();
+      preview.innerHTML = '';
+      const value = Number(document.getElementById('progress-slider').value) / 100;
+      el = create(preview, {
+        text: document.getElementById('text-input').value || ' ',
+        size: currentSize,
+        value,
+        renderer: rendererPref,
+      });
+      bindReady(el);
+    }
+    recreate();
+
+    document.getElementById('text-input').addEventListener('input', recreate);
 
     document.getElementById('progress-slider').addEventListener('input', (e) => {
-      const v = Number(e.target.value) / 100;
       document.getElementById('progress-value').textContent = `${e.target.value}%`;
-      loader.setProgress(v);
+      el.value = Number(e.target.value) / 100;
     });
 
     document.getElementById('size-slider').addEventListener('input', (e) => {
       currentSize = Number(e.target.value);
       document.getElementById('size-value').textContent = String(currentSize);
-      recreateLoader();
+      el.size = currentSize;
     });
 
     document.getElementById('indeterminate-btn').addEventListener('click', () => {
-      loader.setProgress(null);
+      el.indeterminate = !el.indeterminate;
     });
 
-    document.getElementById('complete-btn').addEventListener('click', async () => {
-      await loader.complete();
+    document.getElementById('complete-btn').addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      await el.complete();
+      e.target.disabled = false;
     });
 
-    // Indeterminate gallery
-    const indeterminateGallery = document.getElementById('indeterminate-gallery');
-    ['Syncing...', 'Please wait', 'Connecting'].forEach(text => {
+    document.querySelectorAll('.seg button').forEach((b) => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.seg button').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        rendererPref = b.dataset.r;
+        recreate();
+      });
+    });
+
+    // ---- Deterministic gallery ----
+    const gallery = document.getElementById('gallery');
+    ['Hello World', 'Loading...', 'Fetching data', 'Processing', '마법진', 'Abracadabra'].forEach((text) => {
       const item = document.createElement('div');
       item.className = 'gallery-item';
       const container = document.createElement('div');
       const label = document.createElement('span');
       label.textContent = `"${text}"`;
-      item.appendChild(container);
-      item.appendChild(label);
+      item.append(container, label);
+      gallery.appendChild(item);
+      create(container, { text, size: 130, value: 0.6 });
+    });
+
+    // ---- Indeterminate gallery ----
+    const indeterminateGallery = document.getElementById('indeterminate-gallery');
+    ['Syncing...', 'Please wait', 'Connecting'].forEach((text) => {
+      const item = document.createElement('div');
+      item.className = 'gallery-item';
+      const container = document.createElement('div');
+      const label = document.createElement('span');
+      label.textContent = `"${text}"`;
+      item.append(container, label);
       indeterminateGallery.appendChild(item);
-      create(container, { text, size: 120 });
+      create(container, { text, size: 130, indeterminate: true });
     });
 
-    // Live color picker demo
+    // ---- Live color pickers ----
     const liveColorContainer = document.getElementById('live-color-demo');
-    const liveLoader = create(liveColorContainer, { text: 'pick colors', size: 140, progress: 0.7 });
-
-    const el = liveColorContainer.querySelector('magic-loading');
-    // Apply initial colors
-    el.style.setProperty('--ml-color-primary', '#00ffcc');
-    el.style.setProperty('--ml-color-secondary', '#8800ff');
-    el.style.setProperty('--ml-color-glow', '#00ffcc');
-
-    document.getElementById('pick-primary').addEventListener('input', (e) => {
-      el.style.setProperty('--ml-color-primary', e.target.value);
-    });
-    document.getElementById('pick-secondary').addEventListener('input', (e) => {
-      el.style.setProperty('--ml-color-secondary', e.target.value);
-    });
-    document.getElementById('pick-glow').addEventListener('input', (e) => {
-      el.style.setProperty('--ml-color-glow', e.target.value);
-    });
+    const liveEl = create(liveColorContainer, { text: 'pick colors', size: 160, value: 0.7 });
+    liveEl.style.setProperty('--ml-color-primary', '#00ffcc');
+    liveEl.style.setProperty('--ml-color-secondary', '#8800ff');
+    liveEl.style.setProperty('--ml-color-glow', '#00ffcc');
+    const setVar = (id, name) =>
+      document.getElementById(id).addEventListener('input', (e) =>
+        liveEl.style.setProperty(name, e.target.value),
+      );
+    setVar('pick-primary', '--ml-color-primary');
+    setVar('pick-secondary', '--ml-color-secondary');
+    setVar('pick-glow', '--ml-color-glow');
   </script>
 </body>
 </html>
