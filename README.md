@@ -2,7 +2,7 @@
 
 Turn boring loading spinners into flashy, game-style magic circles.
 
-Each text string deterministically generates a distinct magic circle — runes, alchemical symbols, concentric rings and polygons — rendered on the GPU with a summoning **draw-on**, neon **bloom**, a pulsing **energy core**, orbiting **sparks** with noise distortion, and a **shockwave burst** on completion.
+Each text string deterministically generates a distinct magic circle — a central **pentagram/star** with knot ornaments, an inner **sawtooth ring**, and two dense **rune bands** — rendered on the GPU with a summoning **draw-on**, neon **glow**, and a **shockwave burst** on completion.
 
 [Live Demo](https://yeonseong-lee.github.io/magic-loading/)
 
@@ -11,7 +11,7 @@ Each text string deterministically generates a distinct magic circle — runes, 
 ## Features
 
 - **GPU-rendered** — WebGPU first, automatic WebGL2 fallback. No SVG.
-- **Game effects** — draw-on inscription, neon bloom, energy core, orbiting sparks + fbm distortion, completion shockwave
+- **Game effects** — central pentagram/star, dense rune bands, inner sawtooth ring, draw-on inscription, neon glow, completion shockwave
 - **Deterministic** — same text always produces the same magic circle
 - **Framework-agnostic** — standards-based Web Component + programmatic API
 - **Accessible** — native `<progress>` semantics, ARIA `progressbar` via `ElementInternals`, honors `prefers-reduced-motion`
@@ -144,8 +144,8 @@ By default colors are deterministically derived from the text hash, so each text
 
 ## How it works
 
-1. Input text is hashed with FNV-1a into deterministic parameters (ring count, polygon sides, glyph set, colors, rotation directions).
-2. The magic circle is rendered procedurally in a single fullscreen fragment shader (SDF rings + dashes, polygons, energy core, fbm distortion, orbiting sparks, neon bloom + tonemap).
+1. Input text is hashed with FNV-1a into deterministic parameters (star points, teeth count, rune-band density, glyph set, colors, rotation directions).
+2. The magic circle is rendered procedurally in a single fullscreen fragment shader (star/segment SDF, sawtooth ring, glyph-atlas rune bands, bounding circles, neon glow + tonemap).
 3. Glyphs are drawn to a Canvas2D atlas texture and sampled in the shader, tinted per ring.
 4. The same WGSL (WebGPU) and GLSL (WebGL2) shaders share one animation timeline; the renderer prefers WebGPU and falls back to WebGL2.
 

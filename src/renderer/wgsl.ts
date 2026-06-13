@@ -1,7 +1,6 @@
 // WGSL shader for the primary WebGPU backend. Mirrors glsl.ts exactly.
-// Y is flipped in the fragment entry so the coordinate frame matches the
-// y-up GLSL backend. Uses textureSampleLevel (allowed in non-uniform control
-// flow) and a derivative-free, resolution-based antialias width.
+// Y is flipped in the fragment entry to match the y-up GLSL frame; uses
+// textureSampleLevel and a derivative-free, resolution-based antialias width.
 
 export const WGSL_SHADER = `
 struct U { data: array<vec4<f32>, 16> };
@@ -9,35 +8,37 @@ struct U { data: array<vec4<f32>, 16> };
 @group(0) @binding(1) var atlasTex: texture_2d<f32>;
 @group(0) @binding(2) var atlasSamp: sampler;
 
+const PI: f32 = 3.14159265;
+const HALF_PI: f32 = 1.57079633;
 const TAU: f32 = 6.28318530718;
 
-fn hash11(n: f32) -> f32 { return fract(sin(n) * 43758.5453123); }
-fn hash21(pp: vec2<f32>) -> f32 {
-  var p = fract(pp * vec2<f32>(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-fn vnoise(x: vec2<f32>) -> f32 {
-  let i = floor(x);
-  let f = fract(x);
-  let a = hash21(i);
-  let b = hash21(i + vec2<f32>(1.0, 0.0));
-  let c = hash21(i + vec2<f32>(0.0, 1.0));
-  let d = hash21(i + vec2<f32>(1.0, 1.0));
-  let uu = f * f * (3.0 - 2.0 * f);
-  return mix(mix(a, b, uu.x), mix(c, d, uu.x), uu.y);
-}
-fn fbm(x0: vec2<f32>) -> f32 {
-  var v = 0.0;
-  var a = 0.5;
-  var x = x0;
-  for (var i = 0; i < 4; i = i + 1) { v += a * vnoise(x); x *= 2.0; a *= 0.5; }
-  return v;
-}
+fn triwave(x: f32) -> f32 { return abs(fract(x) - 0.5) * 2.0; }
 fn fmod(a: f32, b: f32) -> f32 { return a - floor(a / b) * b; }
 
-fn glyphAlpha(pos: vec2<f32>, center: vec2<f32>, cell: f32, hsize: f32) -> f32 {
-  let local = (pos - center) / (2.0 * hsize) + vec2<f32>(0.5);
+fn sdSegment(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
+  let pa = p - a;
+  let ba = b - a;
+  let h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+fn circ(p: vec2<f32>, r: f32, hw: f32, aa: f32) -> f32 {
+  let d = abs(length(p) - r);
+  return 1.0 - smoothstep(hw, hw + aa, d);
+}
+
+fn swp(ang: f32, lr: f32) -> f32 {
+  if (lr >= 0.999) { return 1.0; }
+  let an = (ang + PI) / TAU;
+  return smoothstep(lr + 0.03, lr - 0.03, an);
+}
+
+fn glyphAlpha(pos: vec2<f32>, center: vec2<f32>, cell: f32, hsize: f32, ang: f32) -> f32 {
+  let d = pos - center;
+  let c = cos(ang);
+  let s = sin(ang);
+  let rd = vec2<f32>(c * d.x + s * d.y, -s * d.x + c * d.y);
+  let local = rd / (2.0 * hsize) + vec2<f32>(0.5);
   if (local.x < 0.0 || local.x > 1.0 || local.y < 0.0 || local.y > 1.0) { return 0.0; }
   let col = fmod(cell, 8.0);
   let row = floor(cell / 8.0);
@@ -45,13 +46,60 @@ fn glyphAlpha(pos: vec2<f32>, center: vec2<f32>, cell: f32, hsize: f32) -> f32 {
   return textureSampleLevel(atlasTex, atlasSamp, uv, 0.0).a;
 }
 
-fn polygonMask(p: vec2<f32>, r: f32, n: f32, rot: f32, aa: f32) -> f32 {
-  let a = atan2(p.y, p.x) + rot;
-  let seg = TAU / n;
-  let dd = cos(floor(0.5 + a / seg) * seg - a) * length(p);
-  let edge = r * cos(seg * 0.5);
-  let dist = abs(dd - edge);
-  return 1.0 - smoothstep(0.011, 0.011 + aa, dist);
+fn starMask(p: vec2<f32>, R: f32, N: i32, rot: f32, aa: f32) -> f32 {
+  let stp = N / 2;
+  var best = 1e9;
+  for (var i = 0; i < 7; i = i + 1) {
+    if (i >= N) { break; }
+    let a0 = rot + TAU * f32(i) / f32(N);
+    let a1 = rot + TAU * f32((i + stp) % N) / f32(N);
+    let A = R * vec2<f32>(cos(a0), sin(a0));
+    let B = R * vec2<f32>(cos(a1), sin(a1));
+    best = min(best, sdSegment(p, A, B));
+  }
+  return 1.0 - smoothstep(0.012, 0.012 + aa, best);
+}
+
+fn knotMask(p: vec2<f32>, R: f32, N: i32, rot: f32, aa: f32) -> f32 {
+  var m = 0.0;
+  for (var i = 0; i < 7; i = i + 1) {
+    if (i >= N) { break; }
+    let a = rot + TAU * f32(i) / f32(N);
+    let c = R * vec2<f32>(cos(a), sin(a));
+    let d = abs(length(p - c) - 0.02);
+    m = max(m, 1.0 - smoothstep(0.006, 0.006 + aa, d));
+  }
+  return m;
+}
+
+fn teethMask(p: vec2<f32>, rIn: f32, rOut: f32, count: f32, rot: f32, aa: f32) -> f32 {
+  let a = atan2(p.y, p.x) - rot;
+  let tw = triwave(a / TAU * count);
+  let f = mix(rOut, rIn, tw);
+  let d = abs(length(p) - f);
+  return 1.0 - smoothstep(0.009, 0.009 + aa, d);
+}
+
+fn bandDraw(p: vec2<f32>, baseAng: f32, rin: f32, rout: f32, mid: f32, count: f32,
+            start: f32, rot: f32, col: vec3<f32>, op: f32, lr: f32, aa: f32) -> vec3<f32> {
+  var e = vec3<f32>(0.0);
+  let sw = swp(baseAng, lr);
+  e += col * circ(p, rin, 0.009, aa) * op * sw;
+  e += col * circ(p, rout, 0.009, aa) * op * sw;
+  let cnt = i32(count + 0.5);
+  let gsize = (rout - rin) * 0.40;
+  for (var j = 0; j < 48; j = j + 1) {
+    if (j >= cnt) { break; }
+    let a = TAU * f32(j) / count + rot;
+    let gp = mid * vec2<f32>(cos(a), sin(a));
+    let cell = fmod(start + f32(j) * 7.0, 24.0);
+    let ga = glyphAlpha(p, gp, cell, gsize, a - HALF_PI);
+    let gAng = fmod(a, TAU) / TAU;
+    var gg = 1.0;
+    if (lr < 0.999) { gg = smoothstep(lr + 0.04, lr - 0.04, gAng); }
+    e += col * ga * op * gg * 1.25;
+  }
+  return e;
 }
 
 @vertex
@@ -66,21 +114,37 @@ fn fs(@builtin(position) fragPos: vec4<f32>) -> @location(0) vec4<f32> {
   let iTime = u.data[0].z;
   let iReveal = u.data[1].x;
   let iBurst = u.data[1].y;
-  let iGlow = u.data[1].z;
   let iCore = u.data[1].w;
-  let ringCount = i32(u.data[2].x + 0.5);
-  let polySides = u.data[2].y;
-  let polyR = u.data[2].z;
-  let polyOp = u.data[2].w;
-  let colP = u.data[3].xyz;
-  let distort = u.data[3].w;
-  let colS = u.data[4].xyz;
-  let reduced = u.data[4].w;
-  let colG = u.data[5].xyz;
-  let centerOp = u.data[5].w;
-  let centerCell = u.data[11].x;
-  let exposure = u.data[11].y;
-  let sparkSeed = u.data[11].w;
+  let colP = u.data[2].xyz;
+  let exposure = u.data[2].w;
+  let colS = u.data[3].xyz;
+  let colG = u.data[4].xyz;
+  let starN = i32(u.data[5].x + 0.5);
+  let starR = u.data[5].y;
+  let starRot = u.data[5].z;
+  let knotR = u.data[5].w;
+  let teethCount = u.data[6].x;
+  let teethIn = u.data[6].y;
+  let teethOut = u.data[6].z;
+  let teethRot = u.data[6].w;
+  let b0Count = u.data[7].x;
+  let b0In = u.data[7].y;
+  let b0Out = u.data[7].z;
+  let b0Rot = u.data[7].w;
+  let b1Count = u.data[8].x;
+  let b1In = u.data[8].y;
+  let b1Out = u.data[8].z;
+  let b1Rot = u.data[8].w;
+  let b0Mid = u.data[9].x;
+  let b1Mid = u.data[9].y;
+  let b0Start = u.data[9].z;
+  let b1Start = u.data[9].w;
+  let starCircle = u.data[10].x;
+  let rim = u.data[10].y;
+  let b0Op = u.data[11].x;
+  let b1Op = u.data[11].y;
+  let teethOp = u.data[11].z;
+  let starOp = u.data[11].w;
 
   let frag = vec2<f32>(fragPos.x, iRes.y - fragPos.y);
   let p = (frag / iRes) * 2.0 - vec2<f32>(1.0);
@@ -88,88 +152,32 @@ fn fs(@builtin(position) fragPos: vec4<f32>) -> @location(0) vec4<f32> {
   let baseAng = atan2(p.y, p.x);
   let aaW = (2.0 / iRes.y) * 1.5;
 
-  let warp = fbm(p * 3.0 + vec2<f32>(iTime * 0.4));
-  let pd = p + (warp - 0.5) * distort * 0.06;
+  let lrStar = clamp(iReveal * 5.0, 0.0, 1.0);
+  let lrTeeth = clamp(iReveal * 5.0 - 1.0, 0.0, 1.0);
+  let lrB0 = clamp(iReveal * 5.0 - 2.0, 0.0, 1.0);
+  let lrB1 = clamp(iReveal * 5.0 - 3.0, 0.0, 1.0);
 
   var emis = vec3<f32>(0.0);
 
-  for (var i = 0; i < 4; i = i + 1) {
-    if (i >= ringCount) { break; }
-    let rr = u.data[6][i];
-    let rot = u.data[7][i];
-    let op = max(u.data[8][i], 0.0);
+  var starFade = 1.0;
+  if (iReveal < 0.999) { starFade = smoothstep(0.0, 0.4, lrStar); }
+  emis += colS * (starMask(p, starR, starN, starRot, aaW) + knotMask(p, knotR, starN, starRot, aaW)) * starOp * starFade;
+  emis += colP * circ(p, starCircle, 0.010, aaW) * starOp * swp(baseAng, lrStar);
 
-    let localReveal = clamp(iReveal * f32(ringCount + 1) - f32(i), 0.0, 1.0);
-    let aNorm = (baseAng + 3.14159265) / TAU;
-    var gate = smoothstep(localReveal + 0.03, localReveal - 0.03, aNorm);
-    if (iReveal >= 0.999) { gate = 1.0; }
+  emis += colP * teethMask(p, teethIn, teethOut, teethCount, teethRot, aaW) * teethOp * swp(baseAng, lrTeeth);
 
-    let d = abs(length(pd) - rr);
-    let line = 1.0 - smoothstep(0.012, 0.012 + aaW, d);
-    let halo = exp(-d * 55.0);
+  emis += bandDraw(p, baseAng, b0In, b0Out, b0Mid, b0Count, b0Start, b0Rot, colP, b0Op, lrB0, aaW);
+  emis += bandDraw(p, baseAng, b1In, b1Out, b1Mid, b1Count, b1Start, b1Rot, colP, b1Op, lrB1, aaW);
+  emis += colP * circ(p, rim, 0.011, aaW) * b1Op * swp(baseAng, lrB1);
 
-    let even = fmod(f32(i), 2.0);
-    var dashCount = 30.0;
-    var ratio = 0.4;
-    if (even < 0.5) { dashCount = 18.0; ratio = 0.65; }
-    let angR = atan2(pd.y, pd.x) - rot;
-    let td = fract(angR / TAU * dashCount);
-    let dash = smoothstep(ratio + 0.06, ratio - 0.06, td) * 0.6 + 0.4;
-
-    let flick = 0.85 + 0.15 * fbm(p * 5.0 + vec2<f32>(iTime + f32(i)));
-    emis += colP * (line + halo * 0.5) * op * dash * gate * flick;
-
-    let gcount = i32(u.data[9][i] + 0.5);
-    let gc = u.data[9][i];
-    let start = u.data[10][i];
-    for (var j = 0; j < 12; j = j + 1) {
-      if (j >= gcount) { break; }
-      let ga = TAU * f32(j) / gc + rot;
-      let gp = rr * vec2<f32>(cos(ga), sin(ga));
-      let cell = fmod(start + f32(j) * 7.0, 24.0);
-      let a2 = glyphAlpha(pd, gp, cell, 0.05);
-      let gAng = fmod(ga, TAU) / TAU;
-      var gGate = smoothstep(localReveal + 0.05, localReveal - 0.05, gAng);
-      if (iReveal >= 0.999) { gGate = 1.0; }
-      emis += colP * a2 * op * gGate * 1.3;
-    }
-  }
-
-  var revealPoly = smoothstep(0.5, 0.85, iReveal);
-  if (iReveal >= 0.999) { revealPoly = 1.0; }
-  var poly = polygonMask(pd, polyR, polySides, iTime * 0.1, aaW);
-  if (polySides >= 4.0) { poly = poly + polygonMask(pd, polyR * 0.7, polySides, TAU / polySides * 0.5 - iTime * 0.1, aaW); }
-  emis += colS * poly * polyOp * revealPoly;
-
-  emis += colG * exp(-r * r * 18.0) * iCore * 1.4;
-  emis += colG * exp(-r * r * 120.0) * (0.4 + iCore);
-
-  let cA = glyphAlpha(pd, vec2<f32>(0.0), centerCell, 0.085);
-  emis += colP * cA * centerOp * 1.5;
-
-  if (reduced < 0.5) {
-    for (var i = 0; i < 24; i = i + 1) {
-      let fi = f32(i);
-      let h = hash11(fi + sparkSeed * 97.0);
-      let h2 = hash11(fi * 1.7 + 3.3);
-      let orbitR = mix(0.3, 0.95, h);
-      var dir = 1.0;
-      if (fmod(fi, 2.0) >= 0.5) { dir = -1.0; }
-      let speed = mix(0.2, 0.8, h2) * dir;
-      let ang = iTime * speed + h * TAU;
-      let sp = orbitR * vec2<f32>(cos(ang), sin(ang));
-      let dd = length(p - sp);
-      let life = 0.5 + 0.5 * sin(iTime * 2.0 + h * 10.0);
-      emis += colP * exp(-dd * dd * 900.0) * life * (0.4 + iGlow);
-    }
-  }
+  emis += colG * exp(-r * r * 40.0) * iCore * 0.35;
 
   if (iBurst >= 0.0) {
     let bp = iBurst;
-    let shockR = clamp(bp, 0.0, 1.3) * 1.15;
+    let shockR = clamp(bp, 0.0, 1.3) * 0.95;
     let sd = abs(r - shockR);
-    emis += colG * exp(-sd * sd * 110.0) * max(0.0, 1.0 - bp * 0.7) * 2.2;
-    emis += colG * max(0.0, 0.35 - bp) * 2.0;
+    emis += colG * exp(-sd * sd * 130.0) * max(0.0, 1.0 - bp * 0.7) * 2.0;
+    emis += colG * max(0.0, 0.3 - bp) * 1.8;
   }
 
   let col = vec3<f32>(1.0) - exp(-emis * exposure);

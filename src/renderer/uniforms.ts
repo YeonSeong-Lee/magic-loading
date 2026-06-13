@@ -1,33 +1,32 @@
 import type { MagicCircleParams, AnimationState, RGB, UniformSnapshot } from '../core/types.js';
 
 /**
- * Flat uniform block shared by WGSL and GLSL: 16 × vec4 (64 floats).
- * Both backends upload the identical Float32Array — WebGPU via
- * `queue.writeBuffer`, WebGL via `uniform4fv(uData, ...)`.
- *
- * Layout (float element index):
- *   0..3   resolution.xy, time, progress(-1 = indeterminate)
- *   4..7   reveal, burst(-1 = inactive), glow, corePulse
- *   8..11  ringCount, polygonSides, polyRadius, polyOpacity
- *  12..15  colorPrimary.rgb, distortAmp
- *  16..19  colorSecondary.rgb, reducedMotion
- *  20..23  colorGlow.rgb, centerOpacity
- *  24..27  ringRadius[0..3]   (normalised, |p|=1 ⇒ SVG r=100)
- *  28..31  ringRot[0..3]      (radians)
- *  32..35  ringOpacity[0..3]
- *  36..39  glyphCount[0..3]
- *  40..43  ringGlyphStart[0..3]
- *  44..47  centerCell, exposure, dpr, sparkSeed
+ * Flat 16×vec4 uniform block (64 floats) shared by WGSL and WebGL. Both backends
+ * upload the identical Float32Array. Layout (float element index):
+ *   0..3   resolution.xy, time, progress
+ *   4..7   reveal, burst(-1=inactive), glow, corePulse
+ *   8..11  colorPrimary.rgb, exposure
+ *  12..15  colorSecondary.rgb, dpr
+ *  16..19  colorGlow.rgb, reducedMotion
+ *  20..23  starPoints, starRadius, starRot(rad), knotRadius
+ *  24..27  teethCount, teethInner, teethOuter, teethRot(rad)
+ *  28..31  band0Count, band0Inner, band0Outer, band0Rot(rad)
+ *  32..35  band1Count, band1Inner, band1Outer, band1Rot(rad)
+ *  36..39  band0Mid, band1Mid, band0GlyphStart, band1GlyphStart
+ *  40..43  starCircle, rim, _, _
+ *  44..47  band0Opacity, band1Opacity, teethOpacity, starOpacity
+ *  48..63  reserved
  */
 export const UNIFORM_VEC4_COUNT = 16;
 export const UNIFORM_FLOAT_COUNT = UNIFORM_VEC4_COUNT * 4;
 export const UNIFORM_BYTE_LENGTH = UNIFORM_FLOAT_COUNT * 4;
 
-/** Number of glyphs in every glyph set (see runes.ts) — the atlas grid size. */
+/** Glyph set size (see runes.ts) — the atlas grid. */
 export const ATLAS_CELLS = 24;
 export const ATLAS_COLS = 8;
 export const ATLAS_ROWS = 3;
-const GLYPH_STRIDE = 7; // matches pickGlyphs()
+
+const DEG2RAD = Math.PI / 180;
 
 export function createSnapshot(): UniformSnapshot {
   return new Float32Array(UNIFORM_FLOAT_COUNT);
@@ -45,10 +44,41 @@ export interface PackContext {
   reducedMotion: boolean;
 }
 
+/** Reference-style ring layout in normalized space (|p|=1 == screen edge). */
+function radii(seed: number) {
+  const v = (seed % 5) * 0.008; // tiny per-text variance
+  const starRadius = 0.3 + v;
+  const knotRadius = starRadius + 0.025;
+  const starCircle = starRadius + 0.05;
+  const teethInner = starCircle + 0.025;
+  const teethOuter = teethInner + 0.055;
+  const band0Inner = teethOuter + 0.02;
+  const band0Outer = band0Inner + 0.12;
+  const band1Inner = band0Outer + 0.045;
+  const band1Outer = band1Inner + 0.13;
+  const rim = band1Outer + 0.03;
+  return {
+    starRadius,
+    knotRadius,
+    starCircle,
+    teethInner,
+    teethOuter,
+    band0Inner,
+    band0Outer,
+    band0Mid: (band0Inner + band0Outer) / 2,
+    band1Inner,
+    band1Outer,
+    band1Mid: (band1Inner + band1Outer) / 2,
+    rim,
+  };
+}
+
 export function packUniforms(out: UniformSnapshot, ctx: PackContext): void {
   const { params, state, colorPrimary, colorSecondary, colorGlow } = ctx;
-  const ringCount = params.ringCount;
   const p = state.max > 0 ? Math.max(0, Math.min(1, state.value / state.max)) : 0;
+  const R = radii(params.seed);
+  const rot = state.ringRotations; // [star, teeth, band0, band1] in degrees
+  const op = state.ringOpacities;
 
   out[0] = ctx.resolution[0];
   out[1] = ctx.resolution[1];
@@ -60,43 +90,51 @@ export function packUniforms(out: UniformSnapshot, ctx: PackContext): void {
   out[6] = state.glowIntensity;
   out[7] = state.corePulse;
 
-  out[8] = ringCount;
-  out[9] = params.polygonSides;
-  out[10] = 0.25; // (90 - ringCount*spacing - 5)/100 is constant at 0.25
-  out[11] = state.polyOpacity;
+  out[8] = colorPrimary[0];
+  out[9] = colorPrimary[1];
+  out[10] = colorPrimary[2];
+  out[11] = 1.0 + state.glowIntensity * 0.4; // exposure (clean glow)
 
-  out[12] = colorPrimary[0];
-  out[13] = colorPrimary[1];
-  out[14] = colorPrimary[2];
-  out[15] = ctx.reducedMotion ? 0 : distortAmp(state, p);
+  out[12] = colorSecondary[0];
+  out[13] = colorSecondary[1];
+  out[14] = colorSecondary[2];
+  out[15] = ctx.dpr;
 
-  out[16] = colorSecondary[0];
-  out[17] = colorSecondary[1];
-  out[18] = colorSecondary[2];
+  out[16] = colorGlow[0];
+  out[17] = colorGlow[1];
+  out[18] = colorGlow[2];
   out[19] = ctx.reducedMotion ? 1 : 0;
 
-  out[20] = colorGlow[0];
-  out[21] = colorGlow[1];
-  out[22] = colorGlow[2];
-  out[23] = state.centerOpacity;
+  out[20] = params.starPoints;
+  out[21] = R.starRadius;
+  out[22] = rot[0] * DEG2RAD;
+  out[23] = R.knotRadius;
 
-  const spacing = 60 / ringCount;
-  for (let i = 0; i < 4; i++) {
-    out[24 + i] = i < ringCount ? (90 - i * spacing) / 100 : 0;
-    out[28 + i] = i < ringCount ? state.ringRotations[i] * (Math.PI / 180) : 0;
-    out[32 + i] = i < ringCount ? state.ringOpacities[i] : 0;
-    out[36 + i] = i < ringCount ? params.glyphsPerRing[i] : 0;
-    out[40 + i] = i < ringCount ? (params.seed + i) % ATLAS_CELLS : 0;
-  }
+  out[24] = params.teethCount;
+  out[25] = R.teethInner;
+  out[26] = R.teethOuter;
+  out[27] = rot[1] * DEG2RAD;
 
-  out[44] = ((params.seed % ATLAS_CELLS) + (params.centralSymbolIndex % ATLAS_CELLS) * GLYPH_STRIDE) % ATLAS_CELLS;
-  out[45] = 1.0 + state.glowIntensity * 0.6; // exposure
-  out[46] = ctx.dpr;
-  out[47] = (params.seed % 997) / 997;
-}
+  out[28] = params.bandGlyphCounts[0];
+  out[29] = R.band0Inner;
+  out[30] = R.band0Outer;
+  out[31] = rot[2] * DEG2RAD;
 
-function distortAmp(state: AnimationState, p: number): number {
-  if (state.burstPhase >= 0) return 1.0;
-  if (state.indeterminate) return 0.6;
-  return 0.2 + 0.5 * p;
+  out[32] = params.bandGlyphCounts[1];
+  out[33] = R.band1Inner;
+  out[34] = R.band1Outer;
+  out[35] = rot[3] * DEG2RAD;
+
+  out[36] = R.band0Mid;
+  out[37] = R.band1Mid;
+  out[38] = params.bandGlyphStarts[0];
+  out[39] = params.bandGlyphStarts[1];
+
+  out[40] = R.starCircle;
+  out[41] = R.rim;
+
+  out[44] = op[2]; // band0
+  out[45] = op[3]; // band1
+  out[46] = op[1]; // teeth
+  out[47] = op[0]; // star
 }
