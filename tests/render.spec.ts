@@ -112,6 +112,15 @@ for (const renderer of ['webgl', 'webgpu'] as const) {
   test.describe(renderer, () => {
     test.use({ contextOptions: { reducedMotion: 'reduce' } }); // still frames
 
+    test('the variant attribute restyles the same text', async ({ page }) => {
+      await open(page);
+      const styles = [];
+      for (const variant of ['summon', 'alchemy', 'seal']) {
+        styles.push((await measure(page, { variant, value: 1, renderer })).light);
+      }
+      expect(new Set(styles).size).toBe(3);
+    });
+
     test('the drawn part of the circle matches the value', async ({ page }) => {
       await open(page);
       let previous = -1;
@@ -128,11 +137,13 @@ for (const renderer of ['webgl', 'webgpu'] as const) {
 test.describe('still frames', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-  for (const text of ['Abracadabra', 'Hello World', 'Summoning...']) {
-    test(`WebGPU and WebGL draw the same picture: ${text}`, async ({ page }) => {
+  for (const variant of ['summon', 'alchemy', 'seal']) {
+    test(`WebGPU and WebGL draw the same picture: ${variant}`, async ({ page }) => {
       await open(page);
-      const a = await measure(page, { text, value: 0.65, renderer: 'webgl' });
-      const b = await measure(page, { text, value: 0.65, renderer: 'webgpu' });
+      // Partly drawn, to compare sketch, pen tips and finished lines at once.
+      const opts = { text: 'Abracadabra', variant, value: 0.8 };
+      const a = await measure(page, { ...opts, renderer: 'webgl' });
+      const b = await measure(page, { ...opts, renderer: 'webgpu' });
       const diff = a.data.reduce((sum, v, i) => sum + Math.abs(v - b.data[i]), 0) / a.data.length;
       expect(a.light).toBeGreaterThan(0.05);
       expect(diff).toBeLessThan(1); // out of 255

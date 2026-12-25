@@ -3,12 +3,15 @@
 // Y is flipped in the fragment entry to match the y-up GLSL frame; uses
 // textureSampleLevel and a derivative-free, resolution-based antialias width.
 
+import { UNIFORM_VEC4_COUNT } from './uniforms.js';
+
 export const WGSL_SHADER = `
-struct U { data: array<vec4<f32>, 16> };
+struct U { data: array<vec4<f32>, ${UNIFORM_VEC4_COUNT}> };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var atlasTex: texture_2d<f32>;
 @group(0) @binding(2) var atlasSamp: sampler;
 
+const PI: f32 = 3.14159265;
 const HALF_PI: f32 = 1.57079633;
 const TAU: f32 = 6.28318530718;
 const SKETCH: f32 = 0.10;
@@ -77,44 +80,74 @@ fn glyphAt(pos: vec2<f32>, center: vec2<f32>, cell: f32, hsize: f32, ang: f32) -
   return textureSampleLevel(atlasTex, atlasSamp, uv, 0.0).rg;
 }
 
-fn starDraw(p: vec2<f32>, R: f32, knotR: f32, N: i32, rot: f32, col: vec3<f32>, glow: vec3<f32>,
+fn starDraw(p: vec2<f32>, R: f32, knotR: f32, N: i32, col: vec3<f32>, glow: vec3<f32>,
             amount: f32, sketch: f32, halo: f32, px: f32) -> vec3<f32> {
-  let stp = (N - 1) / 2;
   var outline = 1e9;
   var ink = 1e9;
   var knots = 1e9;
   var inkedKnots = 1e9;
   var tip = vec3<f32>(0.0);
   for (var k = 0; k < N; k++) {
-    var s = k * stp;
-    if (N == 6 && k >= 3) { s += 1; }
-    s = s % N;
-    let e = (s + stp) % N;
-    let dirA = atTurn(f32(s) / f32(N), rot);
-    let A = R * dirA;
-    let B = R * atTurn(f32(e) / f32(N), rot);
+    let edge = u.data[16 + k];
     let t = clamp(amount * f32(N) - f32(k), 0.0, 1.0);
-    let knot = abs(length(p - knotR * dirA) - 0.02);
-    outline = min(outline, sdSegment(p, A, B));
+    let knot = abs(length(p - edge.xy * (knotR / R)) - 0.02);
+    let d = sdSegment(p, edge.xy, edge.zw);
+    outline = min(outline, d);
     knots = min(knots, knot);
-    if (t > 0.0) {
-      let head = mix(A, B, t);
-      ink = min(ink, sdSegment(p, A, head));
-      inkedKnots = min(inkedKnots, knot);
-      if (t < 1.0) { tip = penTip(p, head, glow); }
+    if (t >= 1.0) { ink = min(ink, d); }
+    else if (t > 0.0) {
+      let head = mix(edge.xy, edge.zw, t);
+      ink = min(ink, sdSegment(p, edge.xy, head));
+      tip = penTip(p, head, glow);
     }
+    if (t > 0.0) { inkedKnots = min(inkedKnots, knot); }
   }
   return neon(ink, outline, 0.008, sketch, col, halo, px)
        + neon(inkedKnots, knots, 0.004, sketch, col, halo, px)
        + tip;
 }
 
-fn teethRadius(turn: f32, rIn: f32, rOut: f32, count: f32) -> f32 {
-  return mix(rOut, rIn, triwave(turn * count));
+fn ringRadius(turn: f32, ring: vec4<f32>, kind: i32) -> f32 {
+  if (kind == 1) { return ring.z; }
+  if (kind == 2) { return mix(ring.y, ring.z, abs(sin(PI * turn * ring.x))); }
+  return mix(ring.z, ring.y, triwave(turn * ring.x));
+}
+
+fn ringDraw(p: vec2<f32>, ang: f32, ring: vec4<f32>, kind: i32, col: vec3<f32>, glow: vec3<f32>,
+            amount: f32, sketch: f32, halo: f32, px: f32) -> vec3<f32> {
+  let r = length(p);
+  let turn = turnOf(ang, ring.w);
+  var d: f32;
+  var lit: f32;
+  if (kind == 1) {
+    let n = ring.x * 2.0;
+    let j = fmod(floor(turn * n + 0.5), n);
+    let dir = atTurn(j / n, ring.w);
+    let top = select(mix(ring.y, ring.z, 0.5), ring.z, fmod(j, 2.0) < 0.5);
+    d = sdSegment(p, ring.y * dir, top * dir);
+    lit = clamp(amount * n - j, 0.0, 1.0);
+  } else {
+    let bend = select(1.0 / PI, 0.5 * abs(cos(PI * turn * ring.x)), kind == 2);
+    let slope = (ring.z - ring.y) * ring.x * bend / max(r, 0.01);
+    d = abs(r - ringRadius(turn, ring, kind)) / sqrt(1.0 + slope * slope);
+    lit = drawn(turn, amount);
+  }
+  let head = ringRadius(amount, ring, kind) * atTurn(amount, ring.w);
+  return neon(mix(1.0, d, lit), d, 0.0045, sketch, col, halo, px) + penTip(p, head, glow) * tipOn(amount);
+}
+
+fn heartDraw(p: vec2<f32>, R: f32, kind: i32, col: vec3<f32>, amount: f32, sketch: f32, halo: f32, px: f32) -> vec3<f32> {
+  let r = length(p);
+  var d: f32;
+  if (kind == 1) { d = abs(max(r - R, 0.82 * R - length(p - vec2<f32>(0.42, 0.12) * R))); }
+  else if (kind == 2) { d = min(abs(r - R), max(r - 0.22 * R, 0.0)); }
+  else { d = abs(max(p.y, max(-0.5 * p.y + 0.866 * p.x, -0.5 * p.y - 0.866 * p.x)) - 0.5 * R); }
+  return mix(neon(9.0, d, 0.006, sketch, col, halo, px),
+             neon(d, d, 0.006, sketch, col, halo, px), smoothstep(0.88, 1.0, amount));
 }
 
 fn bandDraw(p: vec2<f32>, ang: f32, rin: f32, rout: f32, mid: f32, count: f32,
-            start: f32, rot: f32, col: vec3<f32>, glow: vec3<f32>, amount: f32, sketch: f32, halo: f32, px: f32) -> vec3<f32> {
+            start: f32, rot: f32, medals: f32, reach: f32, col: vec3<f32>, glow: vec3<f32>, amount: f32, sketch: f32, halo: f32, px: f32) -> vec3<f32> {
   let r = length(p);
   let turn = turnOf(ang, rot);
   var e = neon(arcDist(p, turn, rout, rot, amount), abs(r - rout), 0.007, sketch, col, halo, px)
@@ -123,7 +156,8 @@ fn bandDraw(p: vec2<f32>, ang: f32, rin: f32, rout: f32, mid: f32, count: f32,
     let j = fmod(floor(turn * count + 0.5), count);
     let dir = atTurn(j / count, rot);
     let cell = fmod(start + j * 7.0, 24.0);
-    let g = glyphAt(p, mid * dir, cell, (rout - rin) * 0.40, rot - TAU * j / count);
+    var g = glyphAt(p, mid * dir, cell, (rout - rin) * 0.40, rot - TAU * j / count);
+    if (medals > 0.5 && abs(fract(j / count * medals + 0.5) - 0.5) < reach * medals) { g = vec2<f32>(0.0); }
     let lead = amount * count - j;
     let on = clamp(lead, 0.0, 1.0);
     let flare = on * exp(-max(lead, 0.0) * 0.5) * tipOn(amount);
@@ -135,21 +169,33 @@ fn bandDraw(p: vec2<f32>, ang: f32, rin: f32, rout: f32, mid: f32, count: f32,
   return e;
 }
 
-fn motes(p: vec2<f32>, time: f32, strength: f32, ink: vec3<f32>, px: f32) -> vec3<f32> {
+fn satelliteDraw(p: vec2<f32>, ang: f32, n: f32, R: f32, orbit: f32, start: f32, rot: f32,
+                 col: vec3<f32>, amount: f32, sketch: f32, halo: f32, px: f32) -> vec4<f32> {
+  let j = fmod(floor(turnOf(ang, rot) * n + 0.5), n);
+  let c = orbit * atTurn(j / n, rot);
+  let r = length(p - c);
+  if (r > R * 2.0) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
+  let on = smoothstep(j / n, j / n + 0.08, amount);
+  let edge = abs(r - R);
+  let inner = abs(r - R * 0.8);
+  let g = glyphAt(p, c, fmod(start + j * 5.0, 24.0), R * 0.74, rot - TAU * j / n);
+  let e = neon(mix(9.0, edge, on), edge, 0.006, sketch, col, halo * 0.7, px)
+        + neon(mix(9.0, inner, on), inner, 0.003, sketch, col, halo * 0.4, px)
+        + g.x * (col * max(sketch, on) * 2.4 + vec3<f32>(0.6) * on)
+        + g.y * col * on * 0.5 * halo;
+  return vec4<f32>(e, clamp((r - R) / px + 0.5, 0.0, 1.0));
+}
+
+fn motesDraw(p: vec2<f32>, ink: vec3<f32>, px: f32) -> vec3<f32> {
   var e = vec3<f32>(0.0);
   let s = max(0.007, px * 0.7);
   for (var i = 0; i < 16; i++) {
-    let n = f32(i);
-    let cycle = time * (0.10 + 0.13 * fract(n * 0.755)) + fract(n * 0.618);
-    let phase = fract(cycle);
-    let x = fract(n * 0.618 + floor(cycle) * 0.382) * 1.5 - 0.75;
-    let at = vec2<f32>(x + 0.03 * sin(phase * 9.0 + n), mix(-0.75, 0.85, phase));
-    let d = p - at;
-    let q = dot(d, d) / (s * s);
-    let life = smoothstep(0.0, 0.2, phase) * (1.0 - smoothstep(0.55, 1.0, phase));
-    if (q < 50.0) { e += (vec3<f32>(0.9) * exp(-q) + ink * 0.8 * exp(-q * 0.12)) * life; }
+    let mote = u.data[25 + i];
+    let d = (p - mote.xy) / s;
+    let q = dot(d, d);
+    if (q < 50.0) { e += (vec3<f32>(0.9) * exp(-q) + ink * 0.8 * exp(-q * 0.12)) * mote.z; }
   }
-  return e * strength;
+  return e;
 }
 
 @vertex
@@ -180,6 +226,8 @@ fn fs(@builtin(position) fragPos: vec4<f32>) -> @location(0) vec4<f32> {
   let op = u.data[11];
   let amt = u.data[12];
   let gauge = u.data[13];
+  let fig = u.data[14];
+  let sat = u.data[15];
 
   let frag = vec2<f32>(fragPos.x, iRes.y - fragPos.y);
   let p = (frag / iRes) * 2.0 - vec2<f32>(1.0);
@@ -190,16 +238,22 @@ fn fs(@builtin(position) fragPos: vec4<f32>) -> @location(0) vec4<f32> {
 
   var emis = vec3<f32>(0.0);
 
-  emis += op.w * starDraw(p, star.y, star.w, i32(star.x + 0.5), star.z, colS, colG, amt.x, sketch, halo, px);
+  if (r < star.y + 0.3) {
+    emis += op.w * starDraw(p, star.y, star.w, i32(star.x + 0.5), colS, colG, amt.x, sketch, halo, px);
+    if (fig.y > 0.5) { emis += op.w * heartDraw(p, fig.z, i32(fig.y + 0.5), colS, amt.x, sketch, halo, px); }
+  }
   emis += op.w * neon(arcDist(p, turnOf(ang, star.z), rim.x, star.z, amt.x), abs(r - rim.x), 0.005, sketch, colP, halo, px);
 
-  let tt = turnOf(ang, teeth.w);
-  let saw = abs(r - teethRadius(tt, teeth.y, teeth.z, teeth.x));
-  emis += op.z * neon(mix(1.0, saw, drawn(tt, amt.y)), saw, 0.0045, sketch, colP, halo * 0.6, px);
-  emis += op.z * penTip(p, teethRadius(amt.y, teeth.y, teeth.z, teeth.x) * atTurn(amt.y, teeth.w), colG) * tipOn(amt.y);
 
-  emis += op.x * bandDraw(p, ang, b0.y, b0.z, bm.x, b0.x, bm.z, b0.w, colP, colG, amt.z, sketch, halo, px);
-  emis += op.y * bandDraw(p, ang, b1.y, b1.z, bm.y, b1.x, bm.w, b1.w, colP, colG, amt.w, sketch, halo, px);
+  emis += op.z * ringDraw(p, ang, teeth, i32(fig.w + 0.5), colP, colG, amt.y, sketch, halo * 0.6, px);
+
+  emis += op.x * bandDraw(p, ang, b0.y, b0.z, bm.x, b0.x, bm.z, b0.w, 0.0, 0.0, colP, colG, amt.z, sketch, halo, px);
+  emis += op.y * bandDraw(p, ang, b1.y, b1.z, bm.y, b1.x, bm.w, b1.w, sat.x, sat.w, colP, colG, amt.w, sketch, halo, px);
+
+  if (sat.x > 0.5) {
+    let m = satelliteDraw(p, ang, sat.x, sat.y, bm.y, sat.z, b1.w, colP, amt.w, sketch, halo, px);
+    emis = emis * m.w + op.y * m.xyz;
+  }
 
   emis += gauge.y * neon(arcDist(p, turnOf(ang, 0.0), rim.y, 0.0, gauge.x), abs(r - rim.y), 0.015, sketch, colP, halo * 1.4, px);
   emis += gauge.y * penTip(p, rim.y * atTurn(rim.z, 0.0), colG) * rim.w;
@@ -208,7 +262,7 @@ fn fs(@builtin(position) fragPos: vec4<f32>) -> @location(0) vec4<f32> {
 
   emis += deepG * exp(-r * r * 14.0) * iCore * 0.45;
 
-  emis += motes(p, time, gauge.z, deepG, px);
+  emis += motesDraw(p, deepG, px);
 
   if (iBurst >= 0.0) {
     let inside = 1.0 - smoothstep(0.8, 1.0, r);

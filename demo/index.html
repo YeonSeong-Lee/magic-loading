@@ -122,7 +122,14 @@
         <button id="indeterminate-btn">Toggle indeterminate</button>
         <button id="complete-btn">Cast / Complete (burst)</button>
       </div>
-      <div class="seg" style="display:flex; gap:0.5rem;">
+      <div class="seg" id="variant-seg" style="display:flex; gap:0.5rem;">
+        <span style="align-self:center; color:#888; font-size:0.85rem;">Variant</span>
+        <button data-v="auto" class="active">Auto</button>
+        <button data-v="summon">Summon</button>
+        <button data-v="alchemy">Alchemy</button>
+        <button data-v="seal">Seal</button>
+      </div>
+      <div class="seg" id="renderer-seg" style="display:flex; gap:0.5rem;">
         <span style="align-self:center; color:#888; font-size:0.85rem;">Renderer</span>
         <button data-r="auto" class="active">Auto</button>
         <button data-r="webgpu">WebGPU</button>
@@ -139,6 +146,13 @@
     <h2>Deterministic Generation</h2>
     <p class="desc">Same text always produces the same magic circle. Different text = different circle.</p>
     <div class="gallery" id="gallery"></div>
+  </div>
+
+  <!-- Variants -->
+  <div class="demo-section">
+    <h2>Variants</h2>
+    <p class="desc">Set <code>variant</code> to choose a style. Each text still gets its own figure, colors and runes within it. Left out, the text picks the style too.</p>
+    <div class="gallery" id="variant-gallery"></div>
   </div>
 
   <!-- Indeterminate Demo -->
@@ -228,6 +242,7 @@ el.remove();                // teardown</code></pre>
       </thead>
       <tbody>
         <tr><td><code>text</code></td><td>string</td><td>—</td><td>Text hashed into a unique magic circle (required)</td></tr>
+        <tr><td><code>variant</code></td><td>auto·summon·alchemy·seal</td><td>auto</td><td>Style of circle (auto lets the text decide)</td></tr>
         <tr><td><code>value</code></td><td>number</td><td>0</td><td>Progress, 0..<code>max</code> (aligns with native <code>&lt;progress&gt;</code>)</td></tr>
         <tr><td><code>max</code></td><td>number</td><td>1</td><td>Progress upper bound</td></tr>
         <tr><td><code>indeterminate</code></td><td>boolean</td><td>false</td><td>Spinner mode (also implied when <code>value</code> is omitted)</td></tr>
@@ -250,6 +265,7 @@ el.remove();                // teardown</code></pre>
     const badge = document.getElementById('backend-badge');
     let currentSize = 200;
     let rendererPref = 'auto';
+    let variantPref = 'auto';
     let el;
 
     function bindReady(node) {
@@ -266,6 +282,7 @@ el.remove();                // teardown</code></pre>
         size: currentSize,
         value,
         renderer: rendererPref,
+        variant: variantPref,
       });
       bindReady(el);
     }
@@ -297,14 +314,19 @@ el.remove();                // teardown</code></pre>
       }, 600);
     });
 
-    document.querySelectorAll('.seg button').forEach((b) => {
-      b.addEventListener('click', () => {
-        document.querySelectorAll('.seg button').forEach((x) => x.classList.remove('active'));
-        b.classList.add('active');
-        rendererPref = b.dataset.r;
-        recreate();
+    function bindSegment(id, onPick) {
+      const buttons = document.querySelectorAll(`#${id} button`);
+      buttons.forEach((b) => {
+        b.addEventListener('click', () => {
+          buttons.forEach((x) => x.classList.remove('active'));
+          b.classList.add('active');
+          onPick(b.dataset);
+          recreate();
+        });
       });
-    });
+    }
+    bindSegment('variant-seg', (d) => { variantPref = d.v; });
+    bindSegment('renderer-seg', (d) => { rendererPref = d.r; });
 
     // ---- Deterministic gallery ----
     const gallery = document.getElementById('gallery');
@@ -317,6 +339,19 @@ el.remove();                // teardown</code></pre>
       item.append(container, label);
       gallery.appendChild(item);
       create(container, { text, size: 130, value: 0.6 });
+    });
+
+    // ---- Variant gallery ----
+    const variantGallery = document.getElementById('variant-gallery');
+    ['summon', 'alchemy', 'seal'].forEach((variant) => {
+      const item = document.createElement('div');
+      item.className = 'gallery-item';
+      const container = document.createElement('div');
+      const label = document.createElement('span');
+      label.textContent = variant;
+      item.append(container, label);
+      variantGallery.appendChild(item);
+      create(container, { text: 'Hello World', variant, size: 180, value: 1 });
     });
 
     // ---- Indeterminate gallery ----

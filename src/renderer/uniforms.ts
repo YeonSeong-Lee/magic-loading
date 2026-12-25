@@ -1,7 +1,8 @@
 import type { MagicCircleParams, AnimationState, RGB, UniformSnapshot } from '../core/types.js';
+import { MAX_STAR_EDGES, MOTE_COUNT, packMotes, packStar } from './figure.js';
 
 /**
- * Flat 16×vec4 uniform block (64 floats) shared by WGSL and WebGL. Both backends
+ * Flat vec4 uniform block shared by WGSL and WebGL. Both backends
  * upload the identical Float32Array. Layout (float element index):
  *   0..3   resolution.xy, time, progress
  *   4..7   reveal, burst(-1=inactive), glow, corePulse
@@ -16,10 +17,15 @@ import type { MagicCircleParams, AnimationState, RGB, UniformSnapshot } from '..
  *  40..43  starCircle, rim, gaugeTip(0..1 turn), gaugeTipStrength
  *  44..47  band0Opacity, band1Opacity, teethOpacity, starOpacity
  *  48..51  starDrawn, teethDrawn, band0Drawn, band1Drawn (0..1)
- *  52..55  gaugeDrawn, gaugeOpacity, motes, shimmer
- *  56..63  reserved
+ *  52..55  gaugeDrawn, gaugeOpacity, _, shimmer
+ *  56..59  _, heart, heartRadius, ring
+ *  60..63  satellites, satelliteRadius, satelliteGlyphStart, satelliteReach(turns)
+ *  64..99  star edges (from.xy, to.xy) × 9
+ * 100..163 motes (x, y, brightness, _) × 16
  */
-export const UNIFORM_VEC4_COUNT = 16;
+const STAR_AT = 64;
+const MOTES_AT = STAR_AT + MAX_STAR_EDGES * 4;
+export const UNIFORM_VEC4_COUNT = MOTES_AT / 4 + MOTE_COUNT;
 export const UNIFORM_FLOAT_COUNT = UNIFORM_VEC4_COUNT * 4;
 export const UNIFORM_BYTE_LENGTH = UNIFORM_FLOAT_COUNT * 4;
 
@@ -46,18 +52,18 @@ export interface PackContext {
   reducedMotion: boolean;
 }
 
-/** Reference-style ring layout in normalized space (|p|=1 == screen edge). */
-function radii(seed: number) {
+/** Ring layout in normalized space (|p|=1 == screen edge). */
+function radii({ seed, proportions }: MagicCircleParams) {
   const v = (seed % 5) * 0.008; // tiny per-text variance
-  const starRadius = 0.3 + v;
+  const starRadius = proportions.star + v;
   const knotRadius = starRadius + 0.025;
   const starCircle = starRadius + 0.05;
   const teethInner = starCircle + 0.025;
-  const teethOuter = teethInner + 0.055;
+  const teethOuter = teethInner + proportions.ornament;
   const band0Inner = teethOuter + 0.02;
-  const band0Outer = band0Inner + 0.12;
-  const band1Inner = band0Outer + 0.045;
-  const band1Outer = band1Inner + 0.13;
+  const band0Outer = band0Inner + proportions.innerRunes;
+  const band1Inner = band0Outer + proportions.gap;
+  const band1Outer = band1Inner + proportions.outerRunes;
   const rim = band1Outer + 0.045;
   return {
     starRadius,
@@ -78,7 +84,7 @@ function radii(seed: number) {
 export function packUniforms(out: UniformSnapshot, ctx: PackContext): void {
   const { params, state, colorPrimary, colorSecondary, colorGlow } = ctx;
   const p = state.max > 0 ? Math.max(0, Math.min(1, state.value / state.max)) : 0;
-  const R = radii(params.seed);
+  const R = radii(params);
   const rot = state.ringRotations; // [star, teeth, band0, band1] in degrees
   const op = state.ringOpacities;
 
@@ -153,6 +159,18 @@ export function packUniforms(out: UniformSnapshot, ctx: PackContext): void {
 
   out[52] = state.shown;
   out[53] = state.gaugeOpacity;
-  out[54] = ctx.reducedMotion ? 0 : state.motes;
   out[55] = ctx.reducedMotion ? 0 : 1;
+
+  out[57] = params.heart;
+  out[58] = params.heartRadius;
+  out[59] = params.ring;
+  out[60] = params.satellites;
+  // Slightly wider than the band it sits on, but clear of the gauge.
+  out[61] = (R.band1Outer - R.band1Inner) / 2 + 0.018;
+  out[62] = params.satelliteGlyphStart;
+  // Medallion plus half a rune, as a fraction of a turn along the band.
+  out[63] = (out[61] + 0.036) / (2 * Math.PI * R.band1Mid);
+
+  packStar(out, STAR_AT, params.starPoints, params.starStep, R.starRadius, out[22]);
+  packMotes(out, MOTES_AT, ctx.timeSeconds, ctx.reducedMotion ? 0 : state.motes);
 }
