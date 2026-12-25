@@ -25,7 +25,11 @@ canvas { display: block; }
 }
 `;
 
-export class MagicLoadingElement extends HTMLElement {
+// Importing the package must not throw where there is no DOM (SSR).
+const BaseElement =
+  typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as unknown as typeof HTMLElement);
+
+export class MagicLoadingElement extends BaseElement {
   static observedAttributes = ['text', 'value', 'max', 'indeterminate', 'size', 'label', 'renderer', 'progress'];
 
   private shadow: ShadowRoot;
@@ -35,6 +39,7 @@ export class MagicLoadingElement extends HTMLElement {
   private placeholder: HTMLElement | null = null;
   private styleObserver: MutationObserver | null = null;
   private mountToken = 0;
+  private mounting: Promise<void> | null = null;
   private rendererKind: 'webgpu' | 'webgl' | null = null;
 
   constructor() {
@@ -137,10 +142,19 @@ export class MagicLoadingElement extends HTMLElement {
     return this.rendererKind;
   }
 
-  /** Play the completion burst, then dispatch a `complete` event. */
+  /**
+   * Play the completion burst, then dispatch a `complete` event. The circle
+   * stays gone afterwards until progress restarts, `text` changes, or `reset()`.
+   */
   async complete(): Promise<void> {
+    if (!this.animator) await this.mounting; // work finished before the GPU was ready
     if (this.animator) await this.animator.triggerBurst();
     this.dispatchEvent(new CustomEvent('complete', { bubbles: true, composed: true }));
+  }
+
+  /** Summon the circle again after `complete()`. */
+  reset(): void {
+    this.animator?.reset();
   }
 
   // ---- Deprecated back-compat API ----
@@ -237,7 +251,11 @@ export class MagicLoadingElement extends HTMLElement {
     this.shadow.querySelectorAll('canvas').forEach((c) => c.remove());
   }
 
-  private async mount(): Promise<void> {
+  private mount(): Promise<void> {
+    return (this.mounting = this.mountBackend());
+  }
+
+  private async mountBackend(): Promise<void> {
     this.teardown();
     const text = this.text;
     if (!text) return;
@@ -261,6 +279,9 @@ export class MagicLoadingElement extends HTMLElement {
     }
 
     this.rendererKind = selected.kind;
+    selected.backend.onLost = () => {
+      if (token === this.mountToken) void this.mount();
+    };
     this.shadow.appendChild(selected.backend.canvas);
     const animator = (this.animator = new ShaderAnimator(
       selected.backend,

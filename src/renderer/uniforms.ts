@@ -13,9 +13,11 @@ import type { MagicCircleParams, AnimationState, RGB, UniformSnapshot } from '..
  *  28..31  band0Count, band0Inner, band0Outer, band0Rot(rad)
  *  32..35  band1Count, band1Inner, band1Outer, band1Rot(rad)
  *  36..39  band0Mid, band1Mid, band0GlyphStart, band1GlyphStart
- *  40..43  starCircle, rim, _, _
+ *  40..43  starCircle, rim, gaugeTip(0..1 turn), gaugeTipStrength
  *  44..47  band0Opacity, band1Opacity, teethOpacity, starOpacity
- *  48..63  reserved
+ *  48..51  starDrawn, teethDrawn, band0Drawn, band1Drawn (0..1)
+ *  52..55  gaugeDrawn, gaugeOpacity, _, _
+ *  56..63  reserved
  */
 export const UNIFORM_VEC4_COUNT = 16;
 export const UNIFORM_FLOAT_COUNT = UNIFORM_VEC4_COUNT * 4;
@@ -56,7 +58,7 @@ function radii(seed: number) {
   const band0Outer = band0Inner + 0.12;
   const band1Inner = band0Outer + 0.045;
   const band1Outer = band1Inner + 0.13;
-  const rim = band1Outer + 0.03;
+  const rim = band1Outer + 0.045;
   return {
     starRadius,
     knotRadius,
@@ -132,9 +134,23 @@ export function packUniforms(out: UniformSnapshot, ctx: PackContext): void {
 
   out[40] = R.starCircle;
   out[41] = R.rim;
+  // The rim's bright tip marks the progress head; with no known progress it
+  // orbits instead, like a spinner.
+  const orbiting = state.indeterminate && state.burstPhase < 0;
+  const drawing = state.shown > 0 && state.shown < 1;
+  out[42] = orbiting ? (ctx.timeSeconds * 0.4) % 1 : state.shown;
+  out[43] = orbiting ? (ctx.reducedMotion ? 0 : 1) : drawing ? 1 : 0;
 
   out[44] = op[2]; // band0
   out[45] = op[3]; // band1
   out[46] = op[1]; // teeth
   out[47] = op[0]; // star
+
+  out[48] = state.inscription[0];
+  out[49] = state.inscription[1];
+  out[50] = state.inscription[2];
+  out[51] = state.inscription[3];
+
+  out[52] = state.shown;
+  out[53] = state.gaugeOpacity;
 }
