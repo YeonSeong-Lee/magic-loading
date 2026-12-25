@@ -121,7 +121,7 @@ export class WebGLBackend implements ShaderBackend {
   }
 
   rebuildAtlas(params: MagicCircleParams): void {
-    this.atlas = buildGlyphAtlas(params);
+    this.atlas = buildGlyphAtlas(params, this.canvas.width);
     this.dropTexture();
   }
 

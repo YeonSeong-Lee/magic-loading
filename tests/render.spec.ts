@@ -139,6 +139,38 @@ test.describe('still frames', () => {
     });
   }
 
+  test('nothing moves with reduced motion', async ({ page }) => {
+    await open(page);
+    const changed = await page.evaluate(async () => {
+      const w = window as any;
+      const el = await w.mount({ value: 0.6, renderer: 'webgl' });
+      const a = await w.read(el);
+      await new Promise((r) => setTimeout(r, 400));
+      const b = await w.read(el);
+      return a.data.filter((v: number, i: number) => v !== b.data[i]).length;
+    });
+    expect(changed).toBe(0);
+  });
+
+  test('drawn lines have a white core and a colored halo', async ({ page }) => {
+    await open(page);
+    const [core, halo] = await page.evaluate(async () => {
+      const w = window as any;
+      const el = await w.mount({ value: 1, size: 400, renderer: 'webgl' });
+      el.style.setProperty('--ml-color-primary', '#ff2020');
+      await new Promise((r) => setTimeout(r, 100));
+      const { data } = await w.read(el);
+      // Walk outward along 3 o'clock across the rim; compare green to red.
+      const row = Array.from({ length: 90 }, (_, i) => data.slice((200 * 400 + 310 + i) * 4, (200 * 400 + 310 + i) * 4 + 3));
+      const rim = row.slice(45, 65).reduce((a, b) => (b[1] > a[1] ? b : a));
+      const outside = row[70];
+      return [rim, outside];
+    });
+    expect(core[1]).toBeGreaterThan(100); // near white
+    expect(halo[0]).toBeGreaterThan(15); // lit beyond the line...
+    expect(halo[1]).toBeLessThan(halo[0] / 3); // ...in the color itself
+  });
+
   test('complete() resolves with reduced motion', async ({ page }) => {
     await open(page);
     const light = await page.evaluate(async () => {

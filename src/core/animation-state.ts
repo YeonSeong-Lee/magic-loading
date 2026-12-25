@@ -26,6 +26,7 @@ export function createState(_params: MagicCircleParams): AnimationState {
     shown: 0,
     inscription: [0, 0, 0, 0],
     gaugeOpacity: 0,
+    motes: 0,
     finished: false,
   };
 }
@@ -45,6 +46,7 @@ export function computeAnimationState(
   if (s.finished) {
     s.ringOpacities.fill(0);
     s.gaugeOpacity = 0;
+    s.motes = 0;
     s.glowIntensity = 0;
     s.corePulse = 0;
     return;
@@ -88,6 +90,7 @@ function updateDeterminate(params: MagicCircleParams, s: AnimationState, dt: num
   // Progress is told by how much is drawn, not by brightness.
   s.ringOpacities.fill(1);
   s.gaugeOpacity = 1;
+  s.motes = p > 0 ? 0.3 + 0.7 * p : 0;
 
   const baseSpeed = 8 + 34 * p;
   for (let i = 0; i < GROUP_COUNT; i++) {
@@ -112,6 +115,7 @@ function updateIndeterminate(
     s.ringRotations[i] += 16 * dt * params.rotationDirections[i];
   }
   s.gaugeOpacity = 0.7;
+  s.motes = 0.7;
   s.glowIntensity = 0.35 + 0.25 * Math.sin(time * Math.PI * 0.5);
   s.corePulse = 0.5 + 0.5 * Math.sin(time * Math.PI * 0.5);
 }
@@ -128,6 +132,7 @@ function updateBurst(params: MagicCircleParams, s: AnimationState, dt: number): 
       s.ringRotations[i] += 70 * dt * params.rotationDirections[i];
     }
     s.gaugeOpacity = alpha;
+    s.motes = alpha;
     s.glowIntensity = 3 * alpha;
     s.corePulse = alpha;
     if (bp >= BURST_END) {
@@ -142,6 +147,7 @@ function updateBurst(params: MagicCircleParams, s: AnimationState, dt: number): 
     s.ringRotations[i] += (45 + 70 * bp) * dt * params.rotationDirections[i];
   }
   s.gaugeOpacity = 1;
+  s.motes = 1;
   s.glowIntensity = 1 + 2 * bp;
   s.corePulse = 1;
 }

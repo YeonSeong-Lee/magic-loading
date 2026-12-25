@@ -142,6 +142,7 @@ export class ShaderAnimator implements LoadingRenderer {
   resize(size: number): void {
     this.size = size;
     this.backend.resize(size, this.dpr);
+    this.backend.rebuildAtlas(this.params);
   }
 
   destroy(): void {
@@ -187,7 +188,8 @@ export class ShaderAnimator implements LoadingRenderer {
     packUniforms(this.snap, {
       params: this.params,
       state: this.state,
-      timeSeconds: now / 1000,
+      // Seeded, so circles side by side do not shimmer in lockstep.
+      timeSeconds: (now - this.startTime) / 1000 + (this.params.seed % 997),
       resolution: [canvas.width || 1, canvas.height || 1],
       dpr: this.dpr,
       colorPrimary: this.colorPrimary,
