@@ -284,7 +284,6 @@ export class MagicLoadingElement extends BaseElement {
     this.updateAria();
     this.showPlaceholder();
 
-    const colors = this.resolveColors(params);
     const pref = (this.getAttribute('renderer') || 'auto') as 'auto' | 'webgpu' | 'webgl';
     const token = ++this.mountToken;
 
@@ -307,9 +306,7 @@ export class MagicLoadingElement extends BaseElement {
       selected.backend,
       params,
       this.sizeValue,
-      colors[0],
-      colors[1],
-      colors[2],
+      ...this.resolveColors(params), // only now: styles may have changed while the GPU was starting
     ));
     animator.setTilt(this.tilt);
     this.applyMode();

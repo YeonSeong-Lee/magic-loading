@@ -266,6 +266,25 @@ test.describe('still frames', () => {
   });
 });
 
+for (const renderer of ['webgl', 'webgpu']) test(`colors set right after create() are used (${renderer})`, async ({ page }) => {
+  await open(page);
+  const [red, blue] = await page.evaluate(async (renderer) => {
+    const w = window as any;
+    // This text is red on its own.
+    const colors = ['primary', 'secondary', 'glow'].map((name) => `--ml-color-${name}: #2060ff`).join(';');
+    const el = await w.mount({ value: 1, renderer }, colors);
+    const { data } = await w.read(el);
+    let red = 0;
+    let blue = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      red += data[i];
+      blue += data[i + 2];
+    }
+    return [red, blue];
+  }, renderer);
+  expect(blue).toBeGreaterThan(red * 1.5);
+});
+
 test('a lost WebGPU device is replaced', async ({ page }) => {
   await open(page);
   const result = await page.evaluate(async () => {
