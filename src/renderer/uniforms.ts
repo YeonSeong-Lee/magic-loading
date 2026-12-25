@@ -1,11 +1,13 @@
 import type { MagicCircleParams, AnimationState, RGB, UniformSnapshot } from '../core/types.js';
-import { MAX_STAR_EDGES, MOTE_COUNT, packMotes, packStar } from './figure.js';
+import { burstAt } from './burst.js';
+import { MAX_MOTES, MAX_STAR_EDGES, packMotes, packStar } from './figure.js';
+import { ellipseOf, type View } from './view.js';
 
 /**
  * Flat vec4 uniform block shared by WGSL and WebGL. Both backends
  * upload the identical Float32Array. Layout (float element index):
  *   0..3   resolution.xy, time, progress
- *   4..7   reveal, burst(-1=inactive), glow, corePulse
+ *   4..7   reveal, _, glow, corePulse
  *   8..11  colorPrimary.rgb, exposure
  *  12..15  colorSecondary.rgb, dpr
  *  16..19  colorGlow.rgb, reducedMotion
@@ -17,15 +19,20 @@ import { MAX_STAR_EDGES, MOTE_COUNT, packMotes, packStar } from './figure.js';
  *  40..43  starCircle, rim, gaugeTip(0..1 turn), gaugeTipStrength
  *  44..47  band0Opacity, band1Opacity, teethOpacity, starOpacity
  *  48..51  starDrawn, teethDrawn, band0Drawn, band1Drawn (0..1)
- *  52..55  gaugeDrawn, gaugeOpacity, _, shimmer
+ *  52..55  gaugeDrawn, gaugeOpacity, moteCount, shimmer
  *  56..59  _, heart, heartRadius, ring
  *  60..63  satellites, satelliteRadius, satelliteGlyphStart, satelliteReach(turns)
  *  64..99  star edges (from.xy, to.xy) × 9
- * 100..163 motes (x, y, brightness, _) × 16
+ * 100..103 view: sin, cos, centerY, fit
+ * 104..107 burst: scale, flash, shockRadius, shock
+ * 108..111 pillar of light: half-width, half-height, centerY of its foot, height
+ * 112..115 pillar strength, rays, dissolve, _
+ * 116..    motes (x, y, brightness, _) × 32
  */
-const STAR_AT = 64;
-const MOTES_AT = STAR_AT + MAX_STAR_EDGES * 4;
-export const UNIFORM_VEC4_COUNT = MOTES_AT / 4 + MOTE_COUNT;
+export const STAR_VEC = 16;
+export const VIEW_VEC = STAR_VEC + MAX_STAR_EDGES;
+export const MOTES_VEC = VIEW_VEC + 4;
+export const UNIFORM_VEC4_COUNT = MOTES_VEC + MAX_MOTES;
 export const UNIFORM_FLOAT_COUNT = UNIFORM_VEC4_COUNT * 4;
 export const UNIFORM_BYTE_LENGTH = UNIFORM_FLOAT_COUNT * 4;
 
@@ -43,6 +50,7 @@ export function createSnapshot(): UniformSnapshot {
 export interface PackContext {
   params: MagicCircleParams;
   state: AnimationState;
+  view: View;
   timeSeconds: number;
   resolution: [number, number];
   dpr: number;
@@ -94,7 +102,6 @@ export function packUniforms(out: UniformSnapshot, ctx: PackContext): void {
   out[3] = state.indeterminate ? -1 : p;
 
   out[4] = ctx.reducedMotion ? 1 : state.reveal;
-  out[5] = state.burstPhase;
   out[6] = state.glowIntensity;
   out[7] = state.corePulse;
 
@@ -171,6 +178,21 @@ export function packUniforms(out: UniformSnapshot, ctx: PackContext): void {
   // Medallion plus half a rune, as a fraction of a turn along the band.
   out[63] = (out[61] + 0.036) / (2 * Math.PI * R.band1Mid);
 
-  packStar(out, STAR_AT, params.starPoints, params.starStep, R.starRadius, out[22]);
-  packMotes(out, MOTES_AT, ctx.timeSeconds, ctx.reducedMotion ? 0 : state.motes);
+  packStar(out, STAR_VEC * 4, params.starPoints, params.starStep, R.starRadius, out[22]);
+
+  const { view } = ctx;
+  const burst = burstAt(state.burstPhase);
+  const at = VIEW_VEC * 4;
+  out.set([view.sin, view.cos, view.centerY, view.fit], at);
+  out.set([burst.scale, burst.flash, burst.shockRadius, burst.shock], at + 4);
+  // A low curtain of light stands on the gauge, and shoots up in the burst.
+  const curtain = 0.16 + 0.12 * Math.min(1, state.glowIntensity);
+  out.set(ellipseOf(view, R.rim * burst.scale), at + 8);
+  out[at + 11] = curtain + 1.7 * burst.reach;
+  out[at + 12] = view.sin * (0.8 * state.shown * state.gaugeOpacity * (1 - burst.dissolve) + 1.2 * burst.light);
+  out[at + 13] = view.sin > 0 ? 0 : burst.light;
+  out[at + 14] = burst.dissolve;
+
+  const motes = ctx.reducedMotion ? 0 : state.motes;
+  out[54] = packMotes(out, MOTES_VEC * 4, ctx.timeSeconds, motes, state.burstPhase, view);
 }

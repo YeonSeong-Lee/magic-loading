@@ -40,6 +40,8 @@ export interface MagicLoadingOptions {
   /** Style of circle. Default 'auto': the text decides. */
   variant?: Variant | 'auto';
   size?: number;
+  /** Lay the circle on the ground: 0 (facing you, default) to 70 degrees. */
+  tilt?: number;
   /** Progress 0..max. Standard, aligns with native <progress>. */
   value?: number;
   /** Progress upper bound. Default 1. */
@@ -106,6 +108,8 @@ export interface LoadingRenderer {
   setValue(value: number, max: number): void;
   setIndeterminate(indeterminate: boolean): void;
   setColors(primary: RGB, secondary: RGB, glow: RGB): void;
+  /** Lay the circle down by this many degrees. */
+  setTilt(degrees: number): void;
   triggerBurst(): Promise<void>;
   /** Bring the circle back after a completed burst, inscribing it afresh. */
   reset(): void;

@@ -7,7 +7,8 @@
 // white core, saturated body, soft halo.
 // Uniforms arrive as a flat vec4 block (see uniforms.ts).
 
-import { UNIFORM_VEC4_COUNT } from './uniforms.js';
+import { EYE } from './view.js';
+import { MOTES_VEC, STAR_VEC, UNIFORM_VEC4_COUNT, VIEW_VEC } from './uniforms.js';
 
 export const VERT_GLSL = `#version 300 es
 in vec2 a_pos;
@@ -103,7 +104,7 @@ vec3 starDraw(vec2 p, float R, float knotR, int N, vec3 col, vec3 glow,
   vec3 tip = vec3(0.0);
   for (int k = 0; k < 9; k++) {
     if (k >= N) break;
-    vec4 edge = uData[16 + k];
+    vec4 edge = uData[${STAR_VEC} + k];
     float t = clamp(amount * float(N) - float(k), 0.0, 1.0);
     float knot = abs(length(p - edge.xy * (knotR / R)) - 0.02);
     float d = sdSegment(p, edge.xy, edge.zw);
@@ -210,24 +211,53 @@ vec4 satelliteDraw(vec2 p, float ang, float n, float R, float orbit, float start
   return vec4(e, clamp((r - R) / px + 0.5, 0.0, 1.0));
 }
 
-// Rising motes of light (positions come from figure.ts).
-vec3 motesDraw(vec2 p, vec3 ink, float px) {
+// Specks of light, in screen space (positions come from figure.ts).
+vec3 motesDraw(vec2 at, int count, vec3 ink, float px) {
   vec3 e = vec3(0.0);
   float s = max(0.007, px * 0.7);
-  for (int i = 0; i < 16; i++) {
-    vec4 mote = uData[25 + i];
-    vec2 d = (p - mote.xy) / s;
+  for (int i = 0; i < 32; i++) {
+    if (i >= count) break;
+    vec4 mote = uData[${MOTES_VEC} + i];
+    vec2 d = (at - mote.xy) / s;
     float q = dot(d, d);
     if (q < 50.0) e += (vec3(0.9) * exp(-q) + ink * 0.8 * exp(-q * 0.12)) * mote.z;
   }
   return e;
 }
 
+// Upright cylinder of light standing on an ellipse (a, b, center y, height).
+vec3 pillarDraw(vec2 at, vec4 foot, float strength, float time, vec3 ink) {
+  float x = at.x / foot.x;
+  if (strength <= 0.0 || abs(x) >= 1.0) return vec3(0.0);
+  float bow = sqrt(1.0 - x * x);
+  float front = (at.y - foot.z + foot.y * bow) / foot.w;
+  float back = (at.y - foot.z - foot.y * bow) / foot.w;
+  float wall = 0.0;
+  if (front > 0.0) wall += pow(max(0.0, 1.0 - front), 2.0);
+  if (back > 0.0) wall += 0.5 * pow(max(0.0, 1.0 - back), 2.0);
+  // Seen edge-on, the wall is thicker at the sides.
+  float edge = min(2.0, 0.5 / bow) * smoothstep(0.0, 0.3, bow);
+  float streaks = 0.75 + 0.25 * sin(asin(x) * 17.0 + time) * sin(asin(x) * 7.0 - time * 1.6);
+  return ink * wall * edge * streaks * strength * (1.0 - smoothstep(0.4, 0.95, at.y));
+}
+
+// Smooth noise in 0..1, for burning away.
+float hash(vec2 c) {
+  vec3 q = fract(vec3(c.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float noise(vec2 x) {
+  vec2 c = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(c), hash(c + vec2(1.0, 0.0)), f.x),
+             mix(hash(c + vec2(0.0, 1.0)), hash(c + vec2(1.0, 1.0)), f.x), f.y);
+}
+
 void main() {
   vec2 iRes = uData[0].xy;
   float time = uData[0].z;
   float sketch = SKETCH * uData[1].x;
-  float iBurst = uData[1].y;
   float iCore = uData[1].w;
   float exposure = uData[2].w;
   vec3 colP = deepen(uData[2].xyz);
@@ -245,59 +275,89 @@ void main() {
   vec4 amt = uData[12];   // star, teeth, band0, band1
   vec4 fig = uData[14];   // _, heart, heart radius, ring kind
   vec4 sat = uData[15];   // count, radius, glyph start, reach in turns
-  vec4 gauge = uData[13]; // drawn, opacity, _, shimmer
+  vec4 gauge = uData[13]; // drawn, opacity, mote count, shimmer
 
-  vec2 p = (gl_FragCoord.xy / iRes) * 2.0 - 1.0;
+  vec4 view = uData[${VIEW_VEC}];      // sin, cos, center y, fit
+  vec4 burst = uData[${VIEW_VEC + 1}];     // scale, flash, shock radius, shock
+  vec4 pillar = uData[${VIEW_VEC + 2}];    // foot ellipse, height
+  vec4 light = uData[${VIEW_VEC + 3}];     // pillar strength, rays, dissolve
+
+  // Where on the circle's plane does this pixel look? Face-on, p == at.
+  vec2 at = (gl_FragCoord.xy / iRes) * 2.0 - 1.0;
+  float y = at.y - view.z;
+  float below = view.y * ${EYE.toFixed(1)} - y * view.x; // <= 0 past the horizon
+  float size = view.w * burst.x;
+  float depth = 1.0;
+  vec2 p = vec2(9.0);
+  if (below > 0.05) {
+    float v = y * ${EYE.toFixed(1)} / below;
+    depth = (${EYE.toFixed(1)} + v * view.x) / ${EYE.toFixed(1)};
+    p = vec2(at.x * depth, v) / size;
+  }
   float r = length(p);
-  if (r >= 1.0) { fragColor = vec4(0.0); return; }
-  float ang = atan(p.y, p.x);
-  float px = 2.0 / iRes.y;
+  float pixel = 2.0 / iRes.y;
 
   vec3 emis = vec3(0.0);
 
-  // Central star + knots (secondary accent) + circumscribed circle (primary)
-  if (r < star.y + 0.3) { // its halo is spent beyond that
-    emis += op.w * starDraw(p, star.y, star.w, int(star.x + 0.5), colS, colG, amt.x, sketch, halo, px);
-    if (fig.y > 0.5) emis += op.w * heartDraw(p, fig.z, int(fig.y + 0.5), colS, amt.x, sketch, halo, px);
+  if (r < 1.0) {
+    float ang = atan(p.y, p.x);
+    // Size of a pixel on the plane, across a ring: stretched where it recedes.
+    float recede = view.y * ${(EYE * EYE).toFixed(1)} / (below * below);
+    float px = pixel / size * length(vec2(depth * p.x, recede * p.y)) / max(r, 1e-4);
+
+    // Central star + knots (secondary accent) + circumscribed circle (primary)
+    if (r < star.y + 0.3) { // its halo is spent beyond that
+      emis += op.w * starDraw(p, star.y, star.w, int(star.x + 0.5), colS, colG, amt.x, sketch, halo, px);
+      if (fig.y > 0.5) emis += op.w * heartDraw(p, fig.z, int(fig.y + 0.5), colS, amt.x, sketch, halo, px);
+    }
+    emis += op.w * neon(arcDist(p, turnOf(ang, star.z), rim.x, star.z, amt.x), abs(r - rim.x), 0.005, sketch, colP, halo, px);
+
+    // Ornament ring
+    emis += op.z * ringDraw(p, ang, teeth, int(fig.w + 0.5), colP, colG, amt.y, sketch, halo * 0.6, px);
+
+    // Two dense rune bands
+    emis += op.x * bandDraw(p, ang, b0.y, b0.z, bm.x, b0.x, bm.z, b0.w, 0.0, 0.0, colP, colG, amt.z, sketch, halo, px);
+    emis += op.y * bandDraw(p, ang, b1.y, b1.z, bm.y, b1.x, bm.w, b1.w, sat.x, sat.w, colP, colG, amt.w, sketch, halo, px);
+
+    if (sat.x > 0.5) {
+      vec4 m = satelliteDraw(p, ang, sat.x, sat.y, bm.y, sat.z, b1.w, colP, amt.w, sketch, halo, px);
+      emis = emis * m.w + op.y * m.xyz;
+    }
+
+    // Outer rim: the literal progress gauge, fixed to 12 o'clock
+    emis += gauge.y * neon(arcDist(p, turnOf(ang, 0.0), rim.y, 0.0, gauge.x), abs(r - rim.y), 0.015, sketch, colP, halo * 1.4, px);
+    emis += gauge.y * penTip(p, rim.y * atTurn(rim.z, 0.0), colG) * rim.w;
+
+    // Energy wandering along the lines
+    emis *= 1.0 + 0.16 * gauge.w * sin(ang * 3.0 - time * 1.7 + r * 12.0);
+
+    // Subtle center glow for life
+    emis += deepG * exp(-r * r * 14.0) * iCore * 0.45;
+
+    // Burn away along a glowing front
+    if (light.z > 0.0) {
+      float left = noise(p * 26.0) * 0.6 + noise(p * 61.0) * 0.4 + 0.3 - light.z * 1.3;
+      emis = emis * smoothstep(-0.05, 0.3, left) * (1.0 + 1.5 * exp(-abs(left) * 12.0));
+    }
+
+    // Completion flash, shockwave and rays
+    float inside = 1.0 - smoothstep(0.75, 1.0, r);
+    float sd = r - burst.z;
+    emis += colG * (burst.y + burst.w * exp(-sd * sd * 130.0)) * inside;
+    if (light.y > 0.0) {
+      float beam = max(0.0, sin(ang * 7.0 + 0.6 + time * 0.3) * sin(ang * 12.0 - time * 0.2));
+      emis += colG * light.y * beam * exp(-r * 1.8) * 1.3 * inside;
+    }
+
+    emis *= 1.0 - smoothstep(0.88, 1.0, r);
   }
-  emis += op.w * neon(arcDist(p, turnOf(ang, star.z), rim.x, star.z, amt.x), abs(r - rim.x), 0.005, sketch, colP, halo, px);
 
-
-  // Ornament ring
-  emis += op.z * ringDraw(p, ang, teeth, int(fig.w + 0.5), colP, colG, amt.y, sketch, halo * 0.6, px);
-
-  // Two dense rune bands
-  emis += op.x * bandDraw(p, ang, b0.y, b0.z, bm.x, b0.x, bm.z, b0.w, 0.0, 0.0, colP, colG, amt.z, sketch, halo, px);
-  emis += op.y * bandDraw(p, ang, b1.y, b1.z, bm.y, b1.x, bm.w, b1.w, sat.x, sat.w, colP, colG, amt.w, sketch, halo, px);
-
-  if (sat.x > 0.5) {
-    vec4 m = satelliteDraw(p, ang, sat.x, sat.y, bm.y, sat.z, b1.w, colP, amt.w, sketch, halo, px);
-    emis = emis * m.w + op.y * m.xyz;
-  }
-
-  // Outer rim: the literal progress gauge, fixed to 12 o'clock
-  emis += gauge.y * neon(arcDist(p, turnOf(ang, 0.0), rim.y, 0.0, gauge.x), abs(r - rim.y), 0.015, sketch, colP, halo * 1.4, px);
-  emis += gauge.y * penTip(p, rim.y * atTurn(rim.z, 0.0), colG) * rim.w;
-
-  // Energy wandering along the lines
-  emis *= 1.0 + 0.16 * gauge.w * sin(ang * 3.0 - time * 1.7 + r * 12.0);
-
-  // Subtle center glow for life
-  emis += deepG * exp(-r * r * 14.0) * iCore * 0.45;
-
-  emis += motesDraw(p, deepG, px);
-
-  // Completion shockwave + flash
-  if (iBurst >= 0.0) {
-    float inside = 1.0 - smoothstep(0.8, 1.0, r);
-    float shockR = clamp(iBurst, 0.0, 1.3) * 0.95;
-    float sd = abs(r - shockR);
-    emis += colG * exp(-sd * sd * 130.0) * max(0.0, 1.0 - iBurst * 0.7) * 2.0 * inside;
-    emis += colG * max(0.0, 0.3 - iBurst) * 1.8 * inside;
-  }
+  emis += pillarDraw(at, pillar, light.x, time * gauge.w * 1.5, mix(deepG, colG, 0.5));
+  emis += motesDraw(at, int(gauge.z + 0.5), deepG, pixel);
 
   // Nothing may touch the canvas edge, or its square outline shows.
-  emis *= 1.0 - smoothstep(0.88, 1.0, r);
+  vec2 border = abs(at);
+  emis *= 1.0 - smoothstep(0.92, 1.0, max(border.x, border.y));
 
   vec3 col = vec3(1.0) - exp(-emis * exposure);
   float a = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);

@@ -30,7 +30,7 @@ const BaseElement =
   typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as unknown as typeof HTMLElement);
 
 export class MagicLoadingElement extends BaseElement {
-  static observedAttributes = ['text', 'variant', 'value', 'max', 'indeterminate', 'size', 'label', 'renderer', 'progress'];
+  static observedAttributes = ['text', 'variant', 'tilt', 'value', 'max', 'indeterminate', 'size', 'label', 'renderer', 'progress'];
 
   private shadow: ShadowRoot;
   private internals: any = null;
@@ -83,6 +83,9 @@ export class MagicLoadingElement extends BaseElement {
         this.animator?.resize(this.sizeValue);
         if (this.placeholder) this.sizePlaceholder();
         break;
+      case 'tilt':
+        this.animator?.setTilt(this.tilt);
+        break;
       case 'label':
         this.updateAria();
         break;
@@ -107,6 +110,14 @@ export class MagicLoadingElement extends BaseElement {
   }
   set variant(v: Variant | 'auto') {
     this.setAttribute('variant', v);
+  }
+
+  /** Degrees the circle is laid down: 0 faces the viewer, up to 70. */
+  get tilt(): number {
+    return Number(this.getAttribute('tilt')) || 0;
+  }
+  set tilt(v: number) {
+    this.setAttribute('tilt', String(v));
   }
 
   get value(): number {
@@ -300,6 +311,7 @@ export class MagicLoadingElement extends BaseElement {
       colors[1],
       colors[2],
     ));
+    animator.setTilt(this.tilt);
     this.applyMode();
     animator.start();
     this.hidePlaceholder();

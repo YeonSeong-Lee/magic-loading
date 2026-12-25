@@ -3,7 +3,8 @@
 // Y is flipped in the fragment entry to match the y-up GLSL frame; uses
 // textureSampleLevel and a derivative-free, resolution-based antialias width.
 
-import { UNIFORM_VEC4_COUNT } from './uniforms.js';
+import { EYE } from './view.js';
+import { MOTES_VEC, STAR_VEC, UNIFORM_VEC4_COUNT, VIEW_VEC } from './uniforms.js';
 
 export const WGSL_SHADER = `
 struct U { data: array<vec4<f32>, ${UNIFORM_VEC4_COUNT}> };
@@ -88,7 +89,7 @@ fn starDraw(p: vec2<f32>, R: f32, knotR: f32, N: i32, col: vec3<f32>, glow: vec3
   var inkedKnots = 1e9;
   var tip = vec3<f32>(0.0);
   for (var k = 0; k < N; k++) {
-    let edge = u.data[16 + k];
+    let edge = u.data[${STAR_VEC} + k];
     let t = clamp(amount * f32(N) - f32(k), 0.0, 1.0);
     let knot = abs(length(p - edge.xy * (knotR / R)) - 0.02);
     let d = sdSegment(p, edge.xy, edge.zw);
@@ -186,16 +187,43 @@ fn satelliteDraw(p: vec2<f32>, ang: f32, n: f32, R: f32, orbit: f32, start: f32,
   return vec4<f32>(e, clamp((r - R) / px + 0.5, 0.0, 1.0));
 }
 
-fn motesDraw(p: vec2<f32>, ink: vec3<f32>, px: f32) -> vec3<f32> {
+fn motesDraw(at: vec2<f32>, count: i32, ink: vec3<f32>, px: f32) -> vec3<f32> {
   var e = vec3<f32>(0.0);
   let s = max(0.007, px * 0.7);
-  for (var i = 0; i < 16; i++) {
-    let mote = u.data[25 + i];
-    let d = (p - mote.xy) / s;
+  for (var i = 0; i < count; i++) {
+    let mote = u.data[${MOTES_VEC} + i];
+    let d = (at - mote.xy) / s;
     let q = dot(d, d);
     if (q < 50.0) { e += (vec3<f32>(0.9) * exp(-q) + ink * 0.8 * exp(-q * 0.12)) * mote.z; }
   }
   return e;
+}
+
+fn pillarDraw(at: vec2<f32>, foot: vec4<f32>, strength: f32, time: f32, ink: vec3<f32>) -> vec3<f32> {
+  let x = at.x / foot.x;
+  if (strength <= 0.0 || abs(x) >= 1.0) { return vec3<f32>(0.0); }
+  let bow = sqrt(1.0 - x * x);
+  let front = (at.y - foot.z + foot.y * bow) / foot.w;
+  let back = (at.y - foot.z - foot.y * bow) / foot.w;
+  var wall = 0.0;
+  if (front > 0.0) { wall += pow(max(0.0, 1.0 - front), 2.0); }
+  if (back > 0.0) { wall += 0.5 * pow(max(0.0, 1.0 - back), 2.0); }
+  let edge = min(2.0, 0.5 / bow) * smoothstep(0.0, 0.3, bow);
+  let streaks = 0.75 + 0.25 * sin(asin(x) * 17.0 + time) * sin(asin(x) * 7.0 - time * 1.6);
+  return ink * wall * edge * streaks * strength * (1.0 - smoothstep(0.4, 0.95, at.y));
+}
+
+fn hash(c: vec2<f32>) -> f32 {
+  var q = fract(vec3<f32>(c.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+fn noise(x: vec2<f32>) -> f32 {
+  let c = floor(x);
+  let g = fract(x);
+  let f = g * g * (3.0 - 2.0 * g);
+  return mix(mix(hash(c), hash(c + vec2<f32>(1.0, 0.0)), f.x),
+             mix(hash(c + vec2<f32>(0.0, 1.0)), hash(c + vec2<f32>(1.0, 1.0)), f.x), f.y);
 }
 
 @vertex
@@ -209,7 +237,6 @@ fn fs(@builtin(position) fragPos: vec4<f32>) -> @location(0) vec4<f32> {
   let iRes = u.data[0].xy;
   let time = u.data[0].z;
   let sketch = SKETCH * u.data[1].x;
-  let iBurst = u.data[1].y;
   let iCore = u.data[1].w;
   let exposure = u.data[2].w;
   let colP = deepen(u.data[2].xyz);
@@ -230,49 +257,76 @@ fn fs(@builtin(position) fragPos: vec4<f32>) -> @location(0) vec4<f32> {
   let sat = u.data[15];
 
   let frag = vec2<f32>(fragPos.x, iRes.y - fragPos.y);
-  let p = (frag / iRes) * 2.0 - vec2<f32>(1.0);
+  let view = u.data[${VIEW_VEC}];
+  let burst = u.data[${VIEW_VEC + 1}];
+  let pillar = u.data[${VIEW_VEC + 2}];
+  let light = u.data[${VIEW_VEC + 3}];
+
+  let at = (frag / iRes) * 2.0 - vec2<f32>(1.0);
+  let y = at.y - view.z;
+  let below = view.y * ${EYE.toFixed(1)} - y * view.x;
+  let size = view.w * burst.x;
+  var depth = 1.0;
+  var p = vec2<f32>(9.0);
+  if (below > 0.05) {
+    let v = y * ${EYE.toFixed(1)} / below;
+    depth = (${EYE.toFixed(1)} + v * view.x) / ${EYE.toFixed(1)};
+    p = vec2<f32>(at.x * depth, v) / size;
+  }
   let r = length(p);
-  if (r >= 1.0) { return vec4<f32>(0.0); }
-  let ang = atan2(p.y, p.x);
-  let px = 2.0 / iRes.y;
+  let pixel = 2.0 / iRes.y;
 
   var emis = vec3<f32>(0.0);
 
-  if (r < star.y + 0.3) {
-    emis += op.w * starDraw(p, star.y, star.w, i32(star.x + 0.5), colS, colG, amt.x, sketch, halo, px);
-    if (fig.y > 0.5) { emis += op.w * heartDraw(p, fig.z, i32(fig.y + 0.5), colS, amt.x, sketch, halo, px); }
+  if (r < 1.0) {
+    let ang = atan2(p.y, p.x);
+    let recede = view.y * ${(EYE * EYE).toFixed(1)} / (below * below);
+    let px = pixel / size * length(vec2<f32>(depth * p.x, recede * p.y)) / max(r, 1e-4);
+
+    if (r < star.y + 0.3) {
+      emis += op.w * starDraw(p, star.y, star.w, i32(star.x + 0.5), colS, colG, amt.x, sketch, halo, px);
+      if (fig.y > 0.5) { emis += op.w * heartDraw(p, fig.z, i32(fig.y + 0.5), colS, amt.x, sketch, halo, px); }
+    }
+    emis += op.w * neon(arcDist(p, turnOf(ang, star.z), rim.x, star.z, amt.x), abs(r - rim.x), 0.005, sketch, colP, halo, px);
+
+    emis += op.z * ringDraw(p, ang, teeth, i32(fig.w + 0.5), colP, colG, amt.y, sketch, halo * 0.6, px);
+
+    emis += op.x * bandDraw(p, ang, b0.y, b0.z, bm.x, b0.x, bm.z, b0.w, 0.0, 0.0, colP, colG, amt.z, sketch, halo, px);
+    emis += op.y * bandDraw(p, ang, b1.y, b1.z, bm.y, b1.x, bm.w, b1.w, sat.x, sat.w, colP, colG, amt.w, sketch, halo, px);
+
+    if (sat.x > 0.5) {
+      let m = satelliteDraw(p, ang, sat.x, sat.y, bm.y, sat.z, b1.w, colP, amt.w, sketch, halo, px);
+      emis = emis * m.w + op.y * m.xyz;
+    }
+
+    emis += gauge.y * neon(arcDist(p, turnOf(ang, 0.0), rim.y, 0.0, gauge.x), abs(r - rim.y), 0.015, sketch, colP, halo * 1.4, px);
+    emis += gauge.y * penTip(p, rim.y * atTurn(rim.z, 0.0), colG) * rim.w;
+
+    emis *= 1.0 + 0.16 * gauge.w * sin(ang * 3.0 - time * 1.7 + r * 12.0);
+
+    emis += deepG * exp(-r * r * 14.0) * iCore * 0.45;
+
+    if (light.z > 0.0) {
+      let left = noise(p * 26.0) * 0.6 + noise(p * 61.0) * 0.4 + 0.3 - light.z * 1.3;
+      emis = emis * smoothstep(-0.05, 0.3, left) * (1.0 + 1.5 * exp(-abs(left) * 12.0));
+    }
+
+    let inside = 1.0 - smoothstep(0.75, 1.0, r);
+    let sd = r - burst.z;
+    emis += colG * (burst.y + burst.w * exp(-sd * sd * 130.0)) * inside;
+    if (light.y > 0.0) {
+      let beam = max(0.0, sin(ang * 7.0 + 0.6 + time * 0.3) * sin(ang * 12.0 - time * 0.2));
+      emis += colG * light.y * beam * exp(-r * 1.8) * 1.3 * inside;
+    }
+
+    emis *= 1.0 - smoothstep(0.88, 1.0, r);
   }
-  emis += op.w * neon(arcDist(p, turnOf(ang, star.z), rim.x, star.z, amt.x), abs(r - rim.x), 0.005, sketch, colP, halo, px);
 
+  emis += pillarDraw(at, pillar, light.x, time * gauge.w * 1.5, mix(deepG, colG, 0.5));
+  emis += motesDraw(at, i32(gauge.z + 0.5), deepG, pixel);
 
-  emis += op.z * ringDraw(p, ang, teeth, i32(fig.w + 0.5), colP, colG, amt.y, sketch, halo * 0.6, px);
-
-  emis += op.x * bandDraw(p, ang, b0.y, b0.z, bm.x, b0.x, bm.z, b0.w, 0.0, 0.0, colP, colG, amt.z, sketch, halo, px);
-  emis += op.y * bandDraw(p, ang, b1.y, b1.z, bm.y, b1.x, bm.w, b1.w, sat.x, sat.w, colP, colG, amt.w, sketch, halo, px);
-
-  if (sat.x > 0.5) {
-    let m = satelliteDraw(p, ang, sat.x, sat.y, bm.y, sat.z, b1.w, colP, amt.w, sketch, halo, px);
-    emis = emis * m.w + op.y * m.xyz;
-  }
-
-  emis += gauge.y * neon(arcDist(p, turnOf(ang, 0.0), rim.y, 0.0, gauge.x), abs(r - rim.y), 0.015, sketch, colP, halo * 1.4, px);
-  emis += gauge.y * penTip(p, rim.y * atTurn(rim.z, 0.0), colG) * rim.w;
-
-  emis *= 1.0 + 0.16 * gauge.w * sin(ang * 3.0 - time * 1.7 + r * 12.0);
-
-  emis += deepG * exp(-r * r * 14.0) * iCore * 0.45;
-
-  emis += motesDraw(p, deepG, px);
-
-  if (iBurst >= 0.0) {
-    let inside = 1.0 - smoothstep(0.8, 1.0, r);
-    let shockR = clamp(iBurst, 0.0, 1.3) * 0.95;
-    let sd = abs(r - shockR);
-    emis += colG * exp(-sd * sd * 130.0) * max(0.0, 1.0 - iBurst * 0.7) * 2.0 * inside;
-    emis += colG * max(0.0, 0.3 - iBurst) * 1.8 * inside;
-  }
-
-  emis *= 1.0 - smoothstep(0.88, 1.0, r);
+  let border = abs(at);
+  emis *= 1.0 - smoothstep(0.92, 1.0, max(border.x, border.y));
 
   let col = vec3<f32>(1.0) - exp(-emis * exposure);
   let a = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);

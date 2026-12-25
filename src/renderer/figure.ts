@@ -3,10 +3,15 @@
  * rather than per pixel (and per shading language).
  */
 
+import { CLIMAX, clamp, ease } from './burst.js';
+import { project, type View } from './view.js';
+
 const TAU = Math.PI * 2;
 
 export const MAX_STAR_EDGES = 9;
-export const MOTE_COUNT = 16;
+/** Motes in ordinary use, and sparks when the circle burns away. */
+const MOTE_COUNT = 16;
+export const MAX_MOTES = 32;
 
 /**
  * Write the edges of star polygon {points/step} in drawing order, one vec4
@@ -33,21 +38,52 @@ export function packStar(
   }
 }
 
-/** Motes of light drifting up through the circle, each on its own loop: (x, y, brightness, _). */
-export function packMotes(out: Float32Array, at: number, time: number, strength: number): void {
+/**
+ * Specks of light as (screen x, screen y, brightness, _); returns how many.
+ * Normally motes drifting upward, each on its own loop; during a burst, sparks
+ * thrown off the circle.
+ */
+export function packMotes(
+  out: Float32Array,
+  at: number,
+  time: number,
+  strength: number,
+  burstPhase: number,
+  view: View,
+): number {
+  if (strength <= 0) return 0;
+  const put = (i: number, [x, y]: [number, number], light: number) => {
+    out[at + i * 4] = x;
+    out[at + i * 4 + 1] = y;
+    out[at + i * 4 + 2] = light;
+  };
+
+  if (burstPhase >= CLIMAX) {
+    const t = (burstPhase - CLIMAX) / (1 - CLIMAX);
+    const flight = 1 - (1 - t) ** 2;
+    for (let i = 0; i < MAX_MOTES; i++) {
+      const angle = i * 2.39996; // golden angle: evenly scattered, never in rows
+      const from = 0.25 + 0.55 * fract(i * 0.618);
+      const speed = 0.25 + 0.75 * fract(i * 0.755);
+      const r = from + (0.95 - from) * flight * speed;
+      const [x, y] = project(view, r * Math.cos(angle), r * Math.sin(angle));
+      put(i, [x, y + 1.1 * view.sin * flight * speed], 1.6 * (1 - t) * Math.min(1, t * 8));
+    }
+    return MAX_MOTES;
+  }
+
   for (let i = 0; i < MOTE_COUNT; i++) {
     const cycle = time * (0.1 + 0.13 * fract(i * 0.755)) + fract(i * 0.618);
     const phase = fract(cycle);
-    const x = fract(i * 0.618 + Math.floor(cycle) * 0.382) * 1.5 - 0.75;
-    out[at + i * 4] = x + 0.03 * Math.sin(phase * 9 + i);
-    out[at + i * 4 + 1] = -0.75 + 1.6 * phase;
-    out[at + i * 4 + 2] = strength * smoothstep(0, 0.2, phase) * (1 - smoothstep(0.55, 1, phase));
+    const x = fract(i * 0.618 + Math.floor(cycle) * 0.382) * 1.5 - 0.75 + 0.03 * Math.sin(phase * 9 + i);
+    // Face-on they cross the circle; tilted, they rise from a spot on the ground.
+    const ground = (fract(i * 0.382) * 1.5 - 0.75) * Math.sqrt(1 - x * x);
+    const [sx, sy] = view.sin > 0 ? project(view, x, ground) : [x, -0.75];
+    const rise = view.sin > 0 ? 0.9 * view.sin : 1.6;
+    const life = ease(clamp(phase / 0.2)) * (1 - ease(clamp((phase - 0.55) / 0.45)));
+    put(i, [sx, sy + rise * phase], strength * life);
   }
+  return MOTE_COUNT;
 }
 
 const fract = (x: number): number => x - Math.floor(x);
-
-function smoothstep(a: number, b: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}

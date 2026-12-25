@@ -12,8 +12,11 @@ Each text string deterministically generates a distinct magic circle — a centr
 
 ![summon, alchemy and seal variants](https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/docs/screenshots/variants.png)
 
+![a tilted circle completing: flash, pillar of light, embers](https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/docs/screenshots/burst.png)
+
 ## Features
 
+- **Lies on the ground** — `tilt` turns it into a summoning circle in perspective, with light rising from it
 - **Three styles** — `summon`, `alchemy` and `seal`, each with its own figures, ornaments and runes
 - **Progress you can read** — the circle is inscribed as the value rises, rune by rune, and the outer rim is a clockwise gauge from 12 o'clock
 - **GPU-rendered** — WebGPU first, automatic WebGL2 fallback. No SVG.
@@ -54,6 +57,7 @@ Every attribute reflects to a JS property (e.g. `el.value = 0.6`).
 |-----------|------|---------|-------------|
 | `text` | `string` | — | Text hashed into a unique magic circle (required) |
 | `variant` | `auto` \| `summon` \| `alchemy` \| `seal` | `auto` | Style of circle; `auto` lets the text decide |
+| `tilt` | `number` | `0` | Lay the circle on the ground, `0`–`70` degrees |
 | `value` | `number` | `0` | Progress, `0..max` (aligns with native `<progress>`) |
 | `max` | `number` | `1` | Progress upper bound |
 | `indeterminate` | `boolean` | `false` | Spinner mode (also implied when `value` is omitted) |
@@ -103,7 +107,7 @@ await el.complete();
 el.remove();
 ```
 
-`create(container, options)` options: `{ text, variant?, size?, value?, max?, indeterminate?, label?, renderer? }`.
+`create(container, options)` options: `{ text, variant?, tilt?, size?, value?, max?, indeterminate?, label?, renderer? }`.
 
 ### CDN (no build step)
 
@@ -165,7 +169,7 @@ Styles are plain data in `src/core/variants.ts`.
 
 - **Determinate** (`value` set): the undrawn circle shows as a faint sketch. As `value/max` rises it is inscribed outside-in (outer runes → inner runes → sawtooth → star) by a bright pen tip, while the outer rim fills as a literal gauge. Jumps in value glide.
 - **Indeterminate** (`indeterminate` / `value` omitted): looping pulse with constant rotation and a light orbiting the rim.
-- **Burst** (`.complete()`): a ~0.8s climax — full brightness, an expanding shockwave ring and flash, then fade-out. The circle stays gone until new work starts or `reset()` is called. With `prefers-reduced-motion`, or while offscreen, the burst is skipped. The returned Promise resolves and a `complete` event fires.
+- **Burst** (`.complete()`): a 1s climax — the circle draws in, flashes, throws a shockwave and rays (or, tilted, a pillar of light), then burns away into sparks. The circle stays gone until new work starts or `reset()` is called. With `prefers-reduced-motion`, or while offscreen, the burst is skipped. The returned Promise resolves and a `complete` event fires.
 
 ## How it works
 
