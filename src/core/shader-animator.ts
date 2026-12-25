@@ -4,14 +4,14 @@ import {
   computeAnimationState,
   progressOf,
   REVEAL_DURATION,
-  BURST_RISE,
-  BURST_END,
+  BURST_DURATION,
 } from './animation-state.js';
 import { createSnapshot, packUniforms } from '../renderer/uniforms.js';
+import { createView } from '../renderer/view.js';
 
 const MAX_DPR = 2;
 /** Frames stop while hidden or offscreen, so a burst is also bounded by wall clock. */
-const BURST_TIMEOUT_MS = BURST_RISE * BURST_END * 1000 + 500;
+const BURST_TIMEOUT_MS = BURST_DURATION * 1000 + 500;
 
 /**
  * Backend-agnostic animation driver: owns the RAF/dt loop, the shared
@@ -22,6 +22,7 @@ const BURST_TIMEOUT_MS = BURST_RISE * BURST_END * 1000 + 500;
 export class ShaderAnimator implements LoadingRenderer {
   private state: AnimationState;
   private snap = createSnapshot();
+  private view = createView(0);
   private rafId: number | null = null;
   private lastTime = 0;
   private startTime = 0;
@@ -107,6 +108,10 @@ export class ShaderAnimator implements LoadingRenderer {
     this.colorGlow = glow;
   }
 
+  setTilt(degrees: number): void {
+    this.view = createView(degrees);
+  }
+
   triggerBurst(): Promise<void> {
     // If a burst is already in flight, resolve the prior awaiter so it never hangs.
     this.burstResolve?.();
@@ -188,6 +193,7 @@ export class ShaderAnimator implements LoadingRenderer {
     packUniforms(this.snap, {
       params: this.params,
       state: this.state,
+      view: this.view,
       // Seeded, so circles side by side do not shimmer in lockstep.
       timeSeconds: (now - this.startTime) / 1000 + (this.params.seed % 997),
       resolution: [canvas.width || 1, canvas.height || 1],

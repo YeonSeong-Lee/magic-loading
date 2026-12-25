@@ -1,8 +1,23 @@
+import type { Proportions } from './variants.js';
+
+/** Style of circle: summoning, transmutation or seal. */
+export type Variant = 'summon' | 'alchemy' | 'seal';
+
 export interface MagicCircleParams {
-  /** Central star points (5..7). */
+  variant: Variant;
+  /** Star polygon {starPoints/starStep}. */
   starPoints: number;
-  /** Teeth on the inner sawtooth ring. */
+  starStep: number;
+  /** Emblem inside the star; see `Heart` in variants.ts. */
+  heart: number;
+  heartRadius: number;
+  /** Ornament around the star; see `Ring` in variants.ts. */
+  ring: number;
+  /** Repeats on the ornament ring. */
   teethCount: number;
+  /** Rune medallions on the outer band; 0 for none. */
+  satellites: number;
+  satelliteGlyphStart: number;
   /** Glyph count for the two dense rune bands [inner, outer]. */
   bandGlyphCounts: [number, number];
   /** Atlas start cell for each band [inner, outer]. */
@@ -12,6 +27,7 @@ export interface MagicCircleParams {
   secondaryHue: number;
   /** Rotation direction (±1) per group: [star, teeth, band0, band1]. */
   rotationDirections: number[];
+  proportions: Proportions;
   seed: number;
 }
 
@@ -21,7 +37,11 @@ export type RGB = [number, number, number];
 
 export interface MagicLoadingOptions {
   text: string;
+  /** Style of circle. Default 'auto': the text decides. */
+  variant?: Variant | 'auto';
   size?: number;
+  /** Lay the circle on the ground: 0 (facing you, default) to 70 degrees. */
+  tilt?: number;
   /** Progress 0..max. Standard, aligns with native <progress>. */
   value?: number;
   /** Progress upper bound. Default 1. */
@@ -88,6 +108,8 @@ export interface LoadingRenderer {
   setValue(value: number, max: number): void;
   setIndeterminate(indeterminate: boolean): void;
   setColors(primary: RGB, secondary: RGB, glow: RGB): void;
+  /** Lay the circle down by this many degrees. */
+  setTilt(degrees: number): void;
   triggerBurst(): Promise<void>;
   /** Bring the circle back after a completed burst, inscribing it afresh. */
   reset(): void;

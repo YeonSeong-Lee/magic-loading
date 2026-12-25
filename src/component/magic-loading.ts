@@ -1,4 +1,4 @@
-import type { MagicCircleParams, RGB, ShaderBackend } from '../core/types.js';
+import type { MagicCircleParams, RGB, ShaderBackend, Variant } from '../core/types.js';
 import { hashToParams } from '../core/hash.js';
 import { ShaderAnimator } from '../core/shader-animator.js';
 import { WebGPUBackend } from '../renderer/webgpu.js';
@@ -30,7 +30,7 @@ const BaseElement =
   typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as unknown as typeof HTMLElement);
 
 export class MagicLoadingElement extends BaseElement {
-  static observedAttributes = ['text', 'value', 'max', 'indeterminate', 'size', 'label', 'renderer', 'progress'];
+  static observedAttributes = ['text', 'variant', 'tilt', 'value', 'max', 'indeterminate', 'size', 'label', 'renderer', 'progress'];
 
   private shadow: ShadowRoot;
   private internals: any = null;
@@ -75,12 +75,16 @@ export class MagicLoadingElement extends BaseElement {
 
     switch (name) {
       case 'text':
+      case 'variant':
       case 'renderer':
         void this.mount();
         break;
       case 'size':
         this.animator?.resize(this.sizeValue);
         if (this.placeholder) this.sizePlaceholder();
+        break;
+      case 'tilt':
+        this.animator?.setTilt(this.tilt);
         break;
       case 'label':
         this.updateAria();
@@ -98,6 +102,22 @@ export class MagicLoadingElement extends BaseElement {
   }
   set text(v: string) {
     this.setAttribute('text', v);
+  }
+
+  /** Style of circle; 'auto' lets the text decide. */
+  get variant(): Variant | 'auto' {
+    return (this.getAttribute('variant') as Variant | null) || 'auto';
+  }
+  set variant(v: Variant | 'auto') {
+    this.setAttribute('variant', v);
+  }
+
+  /** Degrees the circle is laid down: 0 faces the viewer, up to 70. */
+  get tilt(): number {
+    return Number(this.getAttribute('tilt')) || 0;
+  }
+  set tilt(v: number) {
+    this.setAttribute('tilt', String(v));
   }
 
   get value(): number {
@@ -260,7 +280,7 @@ export class MagicLoadingElement extends BaseElement {
     const text = this.text;
     if (!text) return;
 
-    const params = (this.params = hashToParams(text));
+    const params = (this.params = hashToParams(text, this.variant));
     this.updateAria();
     this.showPlaceholder();
 
@@ -291,6 +311,7 @@ export class MagicLoadingElement extends BaseElement {
       colors[1],
       colors[2],
     ));
+    animator.setTilt(this.tilt);
     this.applyMode();
     animator.start();
     this.hidePlaceholder();

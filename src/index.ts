@@ -4,6 +4,7 @@ export type {
   MagicLoadingInstance,
   AnimationState,
   RendererKind,
+  Variant,
   RGB,
 } from './core/types.js';
 

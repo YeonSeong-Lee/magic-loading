@@ -1,10 +1,14 @@
 // GLSL ES 3.00 shaders for the WebGL2 fallback. Mirrors wgsl.ts.
-// Reference-style magic circle: central star (pentagram-like) + knot ornaments,
-// an inner sawtooth/triangle ring, two dense rune bands and an outer rim that
-// doubles as the progress gauge. Every part has a faint undrawn sketch and is
-// inscribed clockwise from the top of its own (rotating) ring, led by a bright
-// pen tip. Drawn strokes are neon: white core, saturated body, soft halo.
-// Uniforms arrive as a flat 16×vec4 block (see uniforms.ts).
+// Magic circle: central star polygon with an emblem inside, an ornament ring
+// (sawtooth, rays or petals), two dense rune bands with optional medallions, and
+// an outer rim that doubles as the progress gauge; core/variants.ts picks which.
+// Every part has a faint undrawn sketch and is inscribed clockwise from the top
+// of its own (rotating) ring, led by a bright pen tip. Drawn strokes are neon:
+// white core, saturated body, soft halo.
+// Uniforms arrive as a flat vec4 block (see uniforms.ts).
+
+import { EYE } from './view.js';
+import { MOTES_VEC, STAR_VEC, UNIFORM_VEC4_COUNT, VIEW_VEC } from './uniforms.js';
 
 export const VERT_GLSL = `#version 300 es
 in vec2 a_pos;
@@ -13,10 +17,11 @@ void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
 export const FRAG_GLSL = `#version 300 es
 precision highp float;
 
-uniform vec4 uData[16];
+uniform vec4 uData[${UNIFORM_VEC4_COUNT}];
 uniform sampler2D uAtlas;
 out vec4 fragColor;
 
+const float PI = 3.14159265;
 const float HALF_PI = 1.57079633;
 const float TAU = 6.28318530718;
 const float SKETCH = 0.10;
@@ -92,44 +97,78 @@ vec2 glyphAt(vec2 pos, vec2 center, float cell, float hsize, float ang) {
   return textureLod(uAtlas, uv, 0.0).rg;
 }
 
-// Star and knots, drawn edge by edge along the pentagram path.
-vec3 starDraw(vec2 p, float R, float knotR, int N, float rot, vec3 col, vec3 glow,
+// Star polygon and knots, drawn edge by edge (edges come from figure.ts).
+vec3 starDraw(vec2 p, float R, float knotR, int N, vec3 col, vec3 glow,
               float amount, float sketch, float halo, float px) {
-  int stp = (N - 1) / 2;
   float outline = 1e9, ink = 1e9, knots = 1e9, inkedKnots = 1e9;
   vec3 tip = vec3(0.0);
-  for (int k = 0; k < 7; k++) {
+  for (int k = 0; k < 9; k++) {
     if (k >= N) break;
-    // A hexagram is two separate triangles; hop to the second one halfway.
-    int s = k * stp + ((N == 6 && k >= 3) ? 1 : 0);
-    s = s - (s / N) * N;
-    int e = s + stp;
-    e = e - (e / N) * N;
-    vec2 dirA = atTurn(float(s) / float(N), rot);
-    vec2 A = R * dirA;
-    vec2 B = R * atTurn(float(e) / float(N), rot);
+    vec4 edge = uData[${STAR_VEC} + k];
     float t = clamp(amount * float(N) - float(k), 0.0, 1.0);
-    float knot = abs(length(p - knotR * dirA) - 0.02);
-    outline = min(outline, sdSegment(p, A, B));
+    float knot = abs(length(p - edge.xy * (knotR / R)) - 0.02);
+    float d = sdSegment(p, edge.xy, edge.zw);
+    outline = min(outline, d);
     knots = min(knots, knot);
-    if (t > 0.0) {
-      vec2 head = mix(A, B, t);
-      ink = min(ink, sdSegment(p, A, head));
-      inkedKnots = min(inkedKnots, knot);
-      if (t < 1.0) tip = penTip(p, head, glow);
+    if (t >= 1.0) ink = min(ink, d);
+    else if (t > 0.0) {
+      vec2 head = mix(edge.xy, edge.zw, t);
+      ink = min(ink, sdSegment(p, edge.xy, head));
+      tip = penTip(p, head, glow);
     }
+    if (t > 0.0) inkedKnots = min(inkedKnots, knot);
   }
   return neon(ink, outline, 0.008, sketch, col, halo, px)
        + neon(inkedKnots, knots, 0.004, sketch, col, halo, px)
        + tip;
 }
 
-float teethRadius(float turn, float rIn, float rOut, float count) {
-  return mix(rOut, rIn, triwave(turn * count));
+// Radius of the ornament ring's line at a given turn.
+float ringRadius(float turn, vec4 ring, int kind) {
+  if (kind == 1) return ring.z;
+  if (kind == 2) return mix(ring.y, ring.z, abs(sin(PI * turn * ring.x)));
+  return mix(ring.z, ring.y, triwave(turn * ring.x));
+}
+
+// Ornament ring: 0 sawtooth, 1 rays, 2 petals. ring = count, inner, outer, rot
+vec3 ringDraw(vec2 p, float ang, vec4 ring, int kind, vec3 col, vec3 glow,
+              float amount, float sketch, float halo, float px) {
+  float r = length(p);
+  float turn = turnOf(ang, ring.w);
+  float d, lit;
+  if (kind == 1) {
+    // Long and short rays in turn; only the nearest can cover this pixel.
+    float n = ring.x * 2.0;
+    float j = mod(floor(turn * n + 0.5), n);
+    vec2 dir = atTurn(j / n, ring.w);
+    float top = mod(j, 2.0) < 0.5 ? ring.z : mix(ring.y, ring.z, 0.5);
+    d = sdSegment(p, ring.y * dir, top * dir);
+    lit = clamp(amount * n - j, 0.0, 1.0);
+  } else {
+    // Dividing by the slope keeps the line equally thick where it is steep.
+    float bend = kind == 2 ? 0.5 * abs(cos(PI * turn * ring.x)) : 1.0 / PI;
+    float slope = (ring.z - ring.y) * ring.x * bend / max(r, 0.01);
+    d = abs(r - ringRadius(turn, ring, kind)) / sqrt(1.0 + slope * slope);
+    lit = drawn(turn, amount);
+  }
+  vec2 head = ringRadius(amount, ring, kind) * atTurn(amount, ring.w);
+  return neon(mix(1.0, d, lit), d, 0.0045, sketch, col, halo, px) + penTip(p, head, glow) * tipOn(amount);
+}
+
+// Emblem inside the star: 1 moon, 2 sun, 3 triangle. Lights up as the star closes.
+vec3 heartDraw(vec2 p, float R, int kind, vec3 col, float amount, float sketch, float halo, float px) {
+  float r = length(p);
+  float d;
+  if (kind == 1) d = abs(max(r - R, 0.82 * R - length(p - vec2(0.42, 0.12) * R)));
+  else if (kind == 2) d = min(abs(r - R), max(r - 0.22 * R, 0.0));
+  else d = abs(max(p.y, max(-0.5 * p.y + 0.866 * p.x, -0.5 * p.y - 0.866 * p.x)) - 0.5 * R);
+  return mix(neon(9.0, d, 0.006, sketch, col, halo, px),
+             neon(d, d, 0.006, sketch, col, halo, px), smoothstep(0.88, 1.0, amount));
 }
 
 vec3 bandDraw(vec2 p, float ang, float rin, float rout, float mid, float count,
-              float start, float rot, vec3 col, vec3 glow, float amount, float sketch, float halo, float px) {
+              float start, float rot, float medals, float reach, vec3 col, vec3 glow,
+              float amount, float sketch, float halo, float px) {
   float r = length(p);
   float turn = turnOf(ang, rot);
   // A firm edge outside, a hairline inside
@@ -141,6 +180,8 @@ vec3 bandDraw(vec2 p, float ang, float rin, float rout, float mid, float count,
     vec2 dir = atTurn(j / count, rot);
     float cell = mod(start + j * 7.0, 24.0);
     vec2 g = glyphAt(p, mid * dir, cell, (rout - rin) * 0.40, rot - TAU * j / count);
+    // Leave out runes a medallion would cut into.
+    if (medals > 0.5 && abs(fract(j / count * medals + 0.5) - 0.5) < reach * medals) g = vec2(0.0);
     float lead = amount * count - j; // runes drawn since this one
     float on = clamp(lead, 0.0, 1.0);
     float flare = on * exp(-max(lead, 0.0) * 0.5) * tipOn(amount);
@@ -152,29 +193,71 @@ vec3 bandDraw(vec2 p, float ang, float rin, float rout, float mid, float count,
   return e;
 }
 
-// Motes of light drifting up through the circle, each on its own loop.
-vec3 motes(vec2 p, float time, float strength, vec3 ink, float px) {
+// Rune medallions riding the outer band. w of the result is how much of the
+// band behind stays visible.
+vec4 satelliteDraw(vec2 p, float ang, float n, float R, float orbit, float start, float rot,
+                   vec3 col, float amount, float sketch, float halo, float px) {
+  float j = mod(floor(turnOf(ang, rot) * n + 0.5), n);
+  vec2 c = orbit * atTurn(j / n, rot);
+  float r = length(p - c);
+  if (r > R * 2.0) return vec4(0.0, 0.0, 0.0, 1.0);
+  float on = smoothstep(j / n, j / n + 0.08, amount);
+  float edge = abs(r - R), inner = abs(r - R * 0.8);
+  vec2 g = glyphAt(p, c, mod(start + j * 5.0, 24.0), R * 0.74, rot - TAU * j / n);
+  vec3 e = neon(mix(9.0, edge, on), edge, 0.006, sketch, col, halo * 0.7, px)
+         + neon(mix(9.0, inner, on), inner, 0.003, sketch, col, halo * 0.4, px)
+         + g.x * (col * max(sketch, on) * 2.4 + vec3(0.6) * on)
+         + g.y * col * on * 0.5 * halo;
+  return vec4(e, clamp((r - R) / px + 0.5, 0.0, 1.0));
+}
+
+// Specks of light, in screen space (positions come from figure.ts).
+vec3 motesDraw(vec2 at, int count, vec3 ink, float px) {
   vec3 e = vec3(0.0);
   float s = max(0.007, px * 0.7);
-  for (int i = 0; i < 16; i++) {
-    float n = float(i);
-    float cycle = time * (0.10 + 0.13 * fract(n * 0.755)) + fract(n * 0.618);
-    float phase = fract(cycle);
-    float x = fract(n * 0.618 + floor(cycle) * 0.382) * 1.5 - 0.75;
-    vec2 at = vec2(x + 0.03 * sin(phase * 9.0 + n), mix(-0.75, 0.85, phase));
-    vec2 d = p - at;
-    float q = dot(d, d) / (s * s);
-    float life = smoothstep(0.0, 0.2, phase) * (1.0 - smoothstep(0.55, 1.0, phase));
-    if (q < 50.0) e += (vec3(0.9) * exp(-q) + ink * 0.8 * exp(-q * 0.12)) * life;
+  for (int i = 0; i < 32; i++) {
+    if (i >= count) break;
+    vec4 mote = uData[${MOTES_VEC} + i];
+    vec2 d = (at - mote.xy) / s;
+    float q = dot(d, d);
+    if (q < 50.0) e += (vec3(0.9) * exp(-q) + ink * 0.8 * exp(-q * 0.12)) * mote.z;
   }
-  return e * strength;
+  return e;
+}
+
+// Upright cylinder of light standing on an ellipse (a, b, center y, height).
+vec3 pillarDraw(vec2 at, vec4 foot, float strength, float time, vec3 ink) {
+  float x = at.x / foot.x;
+  if (strength <= 0.0 || abs(x) >= 1.0) return vec3(0.0);
+  float bow = sqrt(1.0 - x * x);
+  float front = (at.y - foot.z + foot.y * bow) / foot.w;
+  float back = (at.y - foot.z - foot.y * bow) / foot.w;
+  float wall = 0.0;
+  if (front > 0.0) wall += pow(max(0.0, 1.0 - front), 2.0);
+  if (back > 0.0) wall += 0.5 * pow(max(0.0, 1.0 - back), 2.0);
+  // Seen edge-on, the wall is thicker at the sides.
+  float edge = min(2.0, 0.5 / bow) * smoothstep(0.0, 0.3, bow);
+  float streaks = 0.75 + 0.25 * sin(asin(x) * 17.0 + time) * sin(asin(x) * 7.0 - time * 1.6);
+  return ink * wall * edge * streaks * strength * (1.0 - smoothstep(0.4, 0.95, at.y));
+}
+
+// Smooth noise in 0..1, for burning away.
+float hash(vec2 c) {
+  vec3 q = fract(vec3(c.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float noise(vec2 x) {
+  vec2 c = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(c), hash(c + vec2(1.0, 0.0)), f.x),
+             mix(hash(c + vec2(0.0, 1.0)), hash(c + vec2(1.0, 1.0)), f.x), f.y);
 }
 
 void main() {
   vec2 iRes = uData[0].xy;
   float time = uData[0].z;
   float sketch = SKETCH * uData[1].x;
-  float iBurst = uData[1].y;
   float iCore = uData[1].w;
   float exposure = uData[2].w;
   vec3 colP = deepen(uData[2].xyz);
@@ -190,53 +273,91 @@ void main() {
   vec4 rim = uData[10];   // starCircle, rim, tip turn, tip strength
   vec4 op = uData[11];    // band0, band1, teeth, star
   vec4 amt = uData[12];   // star, teeth, band0, band1
-  vec4 gauge = uData[13]; // drawn, opacity, motes, shimmer
+  vec4 fig = uData[14];   // _, heart, heart radius, ring kind
+  vec4 sat = uData[15];   // count, radius, glyph start, reach in turns
+  vec4 gauge = uData[13]; // drawn, opacity, mote count, shimmer
 
-  vec2 p = (gl_FragCoord.xy / iRes) * 2.0 - 1.0;
+  vec4 view = uData[${VIEW_VEC}];      // sin, cos, center y, fit
+  vec4 burst = uData[${VIEW_VEC + 1}];     // scale, flash, shock radius, shock
+  vec4 pillar = uData[${VIEW_VEC + 2}];    // foot ellipse, height
+  vec4 light = uData[${VIEW_VEC + 3}];     // pillar strength, rays, dissolve
+
+  // Where on the circle's plane does this pixel look? Face-on, p == at.
+  vec2 at = (gl_FragCoord.xy / iRes) * 2.0 - 1.0;
+  float y = at.y - view.z;
+  float below = view.y * ${EYE.toFixed(1)} - y * view.x; // <= 0 past the horizon
+  float size = view.w * burst.x;
+  float depth = 1.0;
+  vec2 p = vec2(9.0);
+  if (below > 0.05) {
+    float v = y * ${EYE.toFixed(1)} / below;
+    depth = (${EYE.toFixed(1)} + v * view.x) / ${EYE.toFixed(1)};
+    p = vec2(at.x * depth, v) / size;
+  }
   float r = length(p);
-  if (r >= 1.0) { fragColor = vec4(0.0); return; }
-  float ang = atan(p.y, p.x);
-  float px = 2.0 / iRes.y;
+  float pixel = 2.0 / iRes.y;
 
   vec3 emis = vec3(0.0);
 
-  // Central star + knots (secondary accent) + circumscribed circle (primary)
-  emis += op.w * starDraw(p, star.y, star.w, int(star.x + 0.5), star.z, colS, colG, amt.x, sketch, halo, px);
-  emis += op.w * neon(arcDist(p, turnOf(ang, star.z), rim.x, star.z, amt.x), abs(r - rim.x), 0.005, sketch, colP, halo, px);
+  if (r < 1.0) {
+    float ang = atan(p.y, p.x);
+    // Size of a pixel on the plane, across a ring: stretched where it recedes.
+    float recede = view.y * ${(EYE * EYE).toFixed(1)} / (below * below);
+    float px = pixel / size * length(vec2(depth * p.x, recede * p.y)) / max(r, 1e-4);
 
-  // Inner sawtooth / triangle ring
-  float tt = turnOf(ang, teeth.w);
-  float saw = abs(r - teethRadius(tt, teeth.y, teeth.z, teeth.x));
-  emis += op.z * neon(mix(1.0, saw, drawn(tt, amt.y)), saw, 0.0045, sketch, colP, halo * 0.6, px);
-  emis += op.z * penTip(p, teethRadius(amt.y, teeth.y, teeth.z, teeth.x) * atTurn(amt.y, teeth.w), colG) * tipOn(amt.y);
+    // Central star + knots (secondary accent) + circumscribed circle (primary)
+    if (r < star.y + 0.3) { // its halo is spent beyond that
+      emis += op.w * starDraw(p, star.y, star.w, int(star.x + 0.5), colS, colG, amt.x, sketch, halo, px);
+      if (fig.y > 0.5) emis += op.w * heartDraw(p, fig.z, int(fig.y + 0.5), colS, amt.x, sketch, halo, px);
+    }
+    emis += op.w * neon(arcDist(p, turnOf(ang, star.z), rim.x, star.z, amt.x), abs(r - rim.x), 0.005, sketch, colP, halo, px);
 
-  // Two dense rune bands
-  emis += op.x * bandDraw(p, ang, b0.y, b0.z, bm.x, b0.x, bm.z, b0.w, colP, colG, amt.z, sketch, halo, px);
-  emis += op.y * bandDraw(p, ang, b1.y, b1.z, bm.y, b1.x, bm.w, b1.w, colP, colG, amt.w, sketch, halo, px);
+    // Ornament ring
+    emis += op.z * ringDraw(p, ang, teeth, int(fig.w + 0.5), colP, colG, amt.y, sketch, halo * 0.6, px);
 
-  // Outer rim: the literal progress gauge, fixed to 12 o'clock
-  emis += gauge.y * neon(arcDist(p, turnOf(ang, 0.0), rim.y, 0.0, gauge.x), abs(r - rim.y), 0.015, sketch, colP, halo * 1.4, px);
-  emis += gauge.y * penTip(p, rim.y * atTurn(rim.z, 0.0), colG) * rim.w;
+    // Two dense rune bands
+    emis += op.x * bandDraw(p, ang, b0.y, b0.z, bm.x, b0.x, bm.z, b0.w, 0.0, 0.0, colP, colG, amt.z, sketch, halo, px);
+    emis += op.y * bandDraw(p, ang, b1.y, b1.z, bm.y, b1.x, bm.w, b1.w, sat.x, sat.w, colP, colG, amt.w, sketch, halo, px);
 
-  // Energy wandering along the lines
-  emis *= 1.0 + 0.16 * gauge.w * sin(ang * 3.0 - time * 1.7 + r * 12.0);
+    if (sat.x > 0.5) {
+      vec4 m = satelliteDraw(p, ang, sat.x, sat.y, bm.y, sat.z, b1.w, colP, amt.w, sketch, halo, px);
+      emis = emis * m.w + op.y * m.xyz;
+    }
 
-  // Subtle center glow for life
-  emis += deepG * exp(-r * r * 14.0) * iCore * 0.45;
+    // Outer rim: the literal progress gauge, fixed to 12 o'clock
+    emis += gauge.y * neon(arcDist(p, turnOf(ang, 0.0), rim.y, 0.0, gauge.x), abs(r - rim.y), 0.015, sketch, colP, halo * 1.4, px);
+    emis += gauge.y * penTip(p, rim.y * atTurn(rim.z, 0.0), colG) * rim.w;
 
-  emis += motes(p, time, gauge.z, deepG, px);
+    // Energy wandering along the lines
+    emis *= 1.0 + 0.16 * gauge.w * sin(ang * 3.0 - time * 1.7 + r * 12.0);
 
-  // Completion shockwave + flash
-  if (iBurst >= 0.0) {
-    float inside = 1.0 - smoothstep(0.8, 1.0, r);
-    float shockR = clamp(iBurst, 0.0, 1.3) * 0.95;
-    float sd = abs(r - shockR);
-    emis += colG * exp(-sd * sd * 130.0) * max(0.0, 1.0 - iBurst * 0.7) * 2.0 * inside;
-    emis += colG * max(0.0, 0.3 - iBurst) * 1.8 * inside;
+    // Subtle center glow for life
+    emis += deepG * exp(-r * r * 14.0) * iCore * 0.45;
+
+    // Burn away along a glowing front
+    if (light.z > 0.0) {
+      float left = noise(p * 26.0) * 0.6 + noise(p * 61.0) * 0.4 + 0.3 - light.z * 1.3;
+      emis = emis * smoothstep(-0.05, 0.3, left) * (1.0 + 1.5 * exp(-abs(left) * 12.0));
+    }
+
+    // Completion flash, shockwave and rays
+    float inside = 1.0 - smoothstep(0.75, 1.0, r);
+    float sd = r - burst.z;
+    emis += colG * (burst.y + burst.w * exp(-sd * sd * 130.0)) * inside;
+    if (light.y > 0.0) {
+      float beam = max(0.0, sin(ang * 7.0 + 0.6 + time * 0.3) * sin(ang * 12.0 - time * 0.2));
+      emis += colG * light.y * beam * exp(-r * 1.8) * 1.3 * inside;
+    }
+
+    emis *= 1.0 - smoothstep(0.88, 1.0, r);
   }
 
+  emis += pillarDraw(at, pillar, light.x, time * gauge.w * 1.5, mix(deepG, colG, 0.5));
+  emis += motesDraw(at, int(gauge.z + 0.5), deepG, pixel);
+
   // Nothing may touch the canvas edge, or its square outline shows.
-  emis *= 1.0 - smoothstep(0.88, 1.0, r);
+  vec2 border = abs(at);
+  emis *= 1.0 - smoothstep(0.92, 1.0, max(border.x, border.y));
 
   vec3 col = vec3(1.0) - exp(-emis * exposure);
   float a = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);

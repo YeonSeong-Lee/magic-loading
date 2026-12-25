@@ -112,6 +112,15 @@ for (const renderer of ['webgl', 'webgpu'] as const) {
   test.describe(renderer, () => {
     test.use({ contextOptions: { reducedMotion: 'reduce' } }); // still frames
 
+    test('the variant attribute restyles the same text', async ({ page }) => {
+      await open(page);
+      const styles = [];
+      for (const variant of ['summon', 'alchemy', 'seal']) {
+        styles.push((await measure(page, { variant, value: 1, renderer })).light);
+      }
+      expect(new Set(styles).size).toBe(3);
+    });
+
     test('the drawn part of the circle matches the value', async ({ page }) => {
       await open(page);
       let previous = -1;
@@ -128,16 +137,59 @@ for (const renderer of ['webgl', 'webgpu'] as const) {
 test.describe('still frames', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-  for (const text of ['Abracadabra', 'Hello World', 'Summoning...']) {
-    test(`WebGPU and WebGL draw the same picture: ${text}`, async ({ page }) => {
+  for (const variant of ['summon', 'alchemy', 'seal']) {
+    test(`WebGPU and WebGL draw the same picture: ${variant}`, async ({ page }) => {
       await open(page);
-      const a = await measure(page, { text, value: 0.65, renderer: 'webgl' });
-      const b = await measure(page, { text, value: 0.65, renderer: 'webgpu' });
+      // Partly drawn, to compare sketch, pen tips and finished lines at once.
+      const opts = { text: 'Abracadabra', variant, value: 0.8 };
+      const a = await measure(page, { ...opts, renderer: 'webgl' });
+      const b = await measure(page, { ...opts, renderer: 'webgpu' });
       const diff = a.data.reduce((sum, v, i) => sum + Math.abs(v - b.data[i]), 0) / a.data.length;
       expect(a.light).toBeGreaterThan(0.05);
       expect(diff).toBeLessThan(1); // out of 255
     });
   }
+
+  test('WebGPU and WebGL draw the same picture lying down', async ({ page }) => {
+    await open(page);
+    const opts = { text: 'Abracadabra', value: 0.8, tilt: 60 };
+    const a = await measure(page, { ...opts, renderer: 'webgl' });
+    const b = await measure(page, { ...opts, renderer: 'webgpu' });
+    const diff = a.data.reduce((sum, v, i) => sum + Math.abs(v - b.data[i]), 0) / a.data.length;
+    expect(a.light).toBeGreaterThan(0.03);
+    expect(diff).toBeLessThan(1); // out of 255
+  });
+
+  test('tilt can change live and flattens the circle', async ({ page }) => {
+    await open(page);
+    const [flat, tilted, back] = await page.evaluate(async () => {
+      const w = window as any;
+      const el = await w.mount({ value: 1, renderer: 'webgl' });
+      const shape = async () => {
+        const { data } = await w.read(el);
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (let i = 0; i < 200 * 200; i++) {
+          if (data[i * 4 + 3] > 180) {
+            xs.push(i % 200);
+            ys.push(Math.floor(i / 200));
+          }
+        }
+        return (Math.max(...ys) - Math.min(...ys)) / (Math.max(...xs) - Math.min(...xs));
+      };
+      const canvas = el.shadowRoot.querySelector('canvas');
+      const a = await shape();
+      el.tilt = 60;
+      const b = await shape();
+      el.removeAttribute('tilt');
+      const c = await shape();
+      if (canvas !== el.shadowRoot.querySelector('canvas')) throw new Error('remounted');
+      return [a, b, c];
+    });
+    expect(flat).toBeCloseTo(1, 1);
+    expect(tilted).toBeLessThan(0.65);
+    expect(back).toBeCloseTo(1, 1);
+  });
 
   test('nothing moves with reduced motion', async ({ page }) => {
     await open(page);
@@ -266,11 +318,11 @@ test('the circle stays gone after complete() until there is new work', async ({ 
   expect(seen.reset).toBeGreaterThan(0.02);
 });
 
-test('a burst right after mounting plays, without revealing the square canvas', async ({ page }) => {
+for (const tilt of [0, 60]) test(`a burst right after mounting plays, without revealing the square canvas (tilt ${tilt})`, async ({ page }) => {
   await open(page);
-  const { corner, frames } = await page.evaluate(async () => {
+  const { corner, frames } = await page.evaluate(async (tilt) => {
     const w = window as any;
-    const el = await w.mount({ value: 1, renderer: 'webgl' });
+    const el = await w.mount({ value: 1, renderer: 'webgl', tilt });
     const ctx = el.shadowRoot.querySelector('canvas').getContext('2d');
     let done = false;
     let corner = 0;
@@ -282,7 +334,7 @@ test('a burst right after mounting plays, without revealing the square canvas', 
       frames++;
     }
     return { corner, frames };
-  });
+  }, tilt);
   expect(frames).toBeGreaterThan(3);
   expect(corner).toBeLessThan(8); // alpha out of 255
 });

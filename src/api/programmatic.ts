@@ -16,6 +16,8 @@ export function create(container: HTMLElement, options: MagicLoadingOptions): Ma
 
   const el = document.createElement('magic-loading') as MagicLoadingElement;
   el.setAttribute('text', options.text);
+  if (options.variant) el.setAttribute('variant', options.variant);
+  if (options.tilt) el.setAttribute('tilt', String(options.tilt));
   if (options.size) el.setAttribute('size', String(options.size));
   if (options.label) el.setAttribute('label', options.label);
   if (options.renderer) el.setAttribute('renderer', options.renderer);

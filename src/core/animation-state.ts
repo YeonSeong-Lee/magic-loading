@@ -2,9 +2,8 @@ import type { MagicCircleParams, AnimationState } from './types.js';
 import { chantSchedule } from './chant.js';
 
 export const REVEAL_DURATION = 0.9; // seconds for the draw-on inscription
-/** burstPhase units: 1 = climax reached, then fade out until BURST_END. */
-export const BURST_RISE = 0.5; // seconds per burstPhase unit
-export const BURST_END = 1.3;
+/** Length of the completion burst, over which burstPhase runs 0..1. See renderer/burst.ts. */
+export const BURST_DURATION = 1; // seconds
 
 /** Rotating groups: [star, teeth, band0, band1]. */
 export const GROUP_COUNT = 4;
@@ -121,33 +120,21 @@ function updateIndeterminate(
 }
 
 function updateBurst(params: MagicCircleParams, s: AnimationState, dt: number): void {
-  s.burstPhase += dt / BURST_RISE;
+  s.burstPhase += dt / BURST_DURATION;
   const bp = s.burstPhase;
-
   if (bp >= 1) {
-    const fadeP = Math.min(1, (bp - 1) / (BURST_END - 1));
-    const alpha = 1 - fadeP;
-    for (let i = 0; i < GROUP_COUNT; i++) {
-      s.ringOpacities[i] = alpha;
-      s.ringRotations[i] += 70 * dt * params.rotationDirections[i];
-    }
-    s.gaugeOpacity = alpha;
-    s.motes = alpha;
-    s.glowIntensity = 3 * alpha;
-    s.corePulse = alpha;
-    if (bp >= BURST_END) {
-      s.burstPhase = -1;
-      s.finished = true;
-    }
-    return;
+    s.burstPhase = -1;
+    s.finished = true;
   }
 
+  // Most of the circle has burned away by now; this clears the embers.
+  const alpha = Math.max(0, Math.min(1, (1 - bp) / 0.15));
   for (let i = 0; i < GROUP_COUNT; i++) {
-    s.ringOpacities[i] = 1;
-    s.ringRotations[i] += (45 + 70 * bp) * dt * params.rotationDirections[i];
+    s.ringOpacities[i] = alpha;
+    s.ringRotations[i] += (45 + 100 * bp) * dt * params.rotationDirections[i];
   }
-  s.gaugeOpacity = 1;
+  s.gaugeOpacity = alpha;
   s.motes = 1;
-  s.glowIntensity = 1 + 2 * bp;
-  s.corePulse = 1;
+  s.glowIntensity = (1 + 2 * Math.min(1, bp / 0.25)) * alpha;
+  s.corePulse = alpha;
 }
