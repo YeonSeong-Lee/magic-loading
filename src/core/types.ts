@@ -60,6 +60,8 @@ export interface AnimationState {
   inscription: number[];
   /** Opacity of the outer rim (the progress gauge). */
   gaugeOpacity: number;
+  /** Strength of the rising light motes, 0..1. */
+  motes: number;
   /** True once a completion burst has played: the circle stays gone until re-armed. */
   finished: boolean;
 }
@@ -73,6 +75,7 @@ export interface ShaderBackend {
   /** Called when the GPU device is gone for good and a new backend is needed. */
   onLost: (() => void) | null;
   init(): Promise<boolean>;
+  /** Bake the runes for the current canvas size; call after `resize`. */
   rebuildAtlas(params: MagicCircleParams): void;
   resize(cssSize: number, dpr: number): void;
   render(uniforms: UniformSnapshot): void;

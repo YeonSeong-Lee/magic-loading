@@ -14,7 +14,7 @@ Each text string deterministically generates a distinct magic circle — a centr
 
 - **Progress you can read** — the circle is inscribed as the value rises, rune by rune, and the outer rim is a clockwise gauge from 12 o'clock
 - **GPU-rendered** — WebGPU first, automatic WebGL2 fallback. No SVG.
-- **Game effects** — central pentagram/star, dense rune bands, inner sawtooth ring, draw-on inscription, neon glow, completion shockwave
+- **Game effects** — central pentagram/star, dense rune bands, inner sawtooth ring, draw-on inscription, neon strokes (white core, saturated body, soft halo), rising light motes, completion shockwave
 - **Deterministic** — same text always produces the same magic circle
 - **Framework-agnostic** — standards-based Web Component + programmatic API
 - **Accessible** — native `<progress>` semantics, ARIA `progressbar` via `ElementInternals`, honors `prefers-reduced-motion`
@@ -152,8 +152,8 @@ By default colors are deterministically derived from the text hash, so each text
 ## How it works
 
 1. Input text is hashed with FNV-1a into deterministic parameters (star points, teeth count, rune-band density, glyph set, colors, rotation directions).
-2. The magic circle is rendered procedurally in a single fullscreen fragment shader (star/segment SDF, sawtooth ring, glyph-atlas rune bands, bounding circles, neon glow + tonemap).
-3. Glyphs are drawn to a Canvas2D atlas texture and sampled in the shader, tinted per ring.
+2. The magic circle is rendered procedurally in a single fullscreen fragment shader (star/segment SDF, sawtooth ring, glyph-atlas rune bands, bounding circles, neon strokes, light motes + tonemap).
+3. Glyphs are drawn to a Canvas2D atlas texture, baked for the element's pixel size with a blurred copy for the halo, and sampled in the shader, tinted per ring.
 4. The same WGSL (WebGPU) and GLSL (WebGL2) shaders share one animation timeline; the renderer prefers WebGPU and falls back to WebGL2. All elements on a page share one GPU device/context, so many loaders can coexist.
 
 The drawing rhythm lives in one small pure function, `chantSchedule()` in `src/core/chant.ts`.

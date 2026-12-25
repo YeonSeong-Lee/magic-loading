@@ -1,6 +1,6 @@
 import type { ShaderBackend, MagicCircleParams, UniformSnapshot } from '../core/types.js';
 import { WGSL_SHADER } from './wgsl.js';
-import { buildGlyphAtlas, ATLAS_WIDTH, ATLAS_HEIGHT } from './glyphAtlas.js';
+import { buildGlyphAtlas } from './glyphAtlas.js';
 import { UNIFORM_BYTE_LENGTH } from './uniforms.js';
 
 // WebGPU types are not in the standard DOM lib; we stay dependency-free by
@@ -103,14 +103,14 @@ export class WebGPUBackend implements ShaderBackend {
   rebuildAtlas(params: MagicCircleParams): void {
     if (!this.device) return;
     const g = globalThis as any;
-    const atlas = buildGlyphAtlas(params);
+    const atlas = buildGlyphAtlas(params, this.canvas.width);
     try {
       this.texture?.destroy?.();
     } catch {
       /* noop */
     }
     this.texture = this.device.createTexture({
-      size: [ATLAS_WIDTH, ATLAS_HEIGHT, 1],
+      size: [atlas.width, atlas.height, 1],
       format: 'rgba8unorm',
       usage:
         g.GPUTextureUsage.TEXTURE_BINDING |
@@ -120,7 +120,7 @@ export class WebGPUBackend implements ShaderBackend {
     this.device.queue.copyExternalImageToTexture(
       { source: atlas },
       { texture: this.texture },
-      [ATLAS_WIDTH, ATLAS_HEIGHT],
+      [atlas.width, atlas.height],
     );
     this.bindGroup = this.device.createBindGroup({
       layout: this.pipeline.getBindGroupLayout(0),

@@ -16,7 +16,7 @@ import type { MagicCircleParams, AnimationState, RGB, UniformSnapshot } from '..
  *  40..43  starCircle, rim, gaugeTip(0..1 turn), gaugeTipStrength
  *  44..47  band0Opacity, band1Opacity, teethOpacity, starOpacity
  *  48..51  starDrawn, teethDrawn, band0Drawn, band1Drawn (0..1)
- *  52..55  gaugeDrawn, gaugeOpacity, _, _
+ *  52..55  gaugeDrawn, gaugeOpacity, motes, shimmer
  *  56..63  reserved
  */
 export const UNIFORM_VEC4_COUNT = 16;
@@ -153,4 +153,6 @@ export function packUniforms(out: UniformSnapshot, ctx: PackContext): void {
 
   out[52] = state.shown;
   out[53] = state.gaugeOpacity;
+  out[54] = ctx.reducedMotion ? 0 : state.motes;
+  out[55] = ctx.reducedMotion ? 0 : 1;
 }
