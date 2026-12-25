@@ -176,10 +176,12 @@ void main() {
 
   // Completion shockwave + flash
   if (iBurst >= 0.0) {
+    // Fade out before the canvas edge, or its square outline shows.
+    float inside = 1.0 - smoothstep(0.8, 1.0, r);
     float shockR = clamp(iBurst, 0.0, 1.3) * 0.95;
     float sd = abs(r - shockR);
-    emis += colG * exp(-sd * sd * 130.0) * max(0.0, 1.0 - iBurst * 0.7) * 2.0;
-    emis += colG * max(0.0, 0.3 - iBurst) * 1.8;
+    emis += colG * exp(-sd * sd * 130.0) * max(0.0, 1.0 - iBurst * 0.7) * 2.0 * inside;
+    emis += colG * max(0.0, 0.3 - iBurst) * 1.8 * inside;
   }
 
   vec3 col = vec3(1.0) - exp(-emis * exposure);

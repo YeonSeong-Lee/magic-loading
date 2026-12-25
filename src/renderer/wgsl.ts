@@ -169,10 +169,11 @@ fn fs(@builtin(position) fragPos: vec4<f32>) -> @location(0) vec4<f32> {
   emis += colG * exp(-r * r * 40.0) * iCore * 0.35;
 
   if (iBurst >= 0.0) {
+    let inside = 1.0 - smoothstep(0.8, 1.0, r);
     let shockR = clamp(iBurst, 0.0, 1.3) * 0.95;
     let sd = abs(r - shockR);
-    emis += colG * exp(-sd * sd * 130.0) * max(0.0, 1.0 - iBurst * 0.7) * 2.0;
-    emis += colG * max(0.0, 0.3 - iBurst) * 1.8;
+    emis += colG * exp(-sd * sd * 130.0) * max(0.0, 1.0 - iBurst * 0.7) * 2.0 * inside;
+    emis += colG * max(0.0, 0.3 - iBurst) * 1.8 * inside;
   }
 
   let col = vec3<f32>(1.0) - exp(-emis * exposure);

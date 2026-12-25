@@ -33,11 +33,11 @@ test('a jump in value is drawn gradually, then settles exactly', () => {
   expect(s.shown).toBe(0.8);
 });
 
-test('reduced motion (dt = 0) shows the value immediately', () => {
+test('reduced motion shows the value immediately', () => {
   const s = createState(params);
   s.indeterminate = false;
   s.value = 0.4;
-  computeAnimationState(params, s, 0, 0);
+  computeAnimationState(params, s, 0, 0, true);
   expect(s.shown).toBe(0.4);
 });
 

@@ -170,7 +170,8 @@ export class ShaderAnimator implements LoadingRenderer {
 
     const reduced = this.reducedMotion;
     const t = reduced ? this.startTime : now;
-    const dt = reduced ? 0 : Math.min((now - this.lastTime) / 1000, 0.1);
+    // A frame's timestamp can precede the mount that scheduled it: never step back.
+    const dt = reduced ? 0 : Math.max(0, Math.min((now - this.lastTime) / 1000, 0.1));
     this.lastTime = now;
 
     // Key the draw-on reveal to *visible* elapsed time so an element mounted
@@ -178,7 +179,7 @@ export class ShaderAnimator implements LoadingRenderer {
     this.revealElapsed += dt;
     this.state.reveal = reduced ? 1 : Math.min(1, this.revealElapsed / REVEAL_DURATION);
 
-    computeAnimationState(this.params, this.state, t, dt);
+    computeAnimationState(this.params, this.state, t, dt, reduced);
 
     if (this.burstResolve && this.state.burstPhase < 0) this.finishBurst();
 

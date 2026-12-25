@@ -33,13 +33,14 @@ export function createState(_params: MagicCircleParams): AnimationState {
 /**
  * Advance the animation one frame. Shared by both shader backends so timing is
  * identical. `ringOpacities`/`ringRotations` index the four groups.
- * `dt === 0` (reduced motion) jumps straight to the target drawing.
+ * `still` (reduced motion) jumps straight to the target drawing.
  */
 export function computeAnimationState(
   params: MagicCircleParams,
   s: AnimationState,
   now: number,
   dt: number,
+  still = false,
 ): void {
   if (s.finished) {
     s.ringOpacities.fill(0);
@@ -49,7 +50,7 @@ export function computeAnimationState(
     return;
   }
 
-  advanceShown(s, dt);
+  advanceShown(s, dt, still);
   s.inscription = chantSchedule(s.shown);
 
   if (s.burstPhase >= 0) {
@@ -66,10 +67,10 @@ export function progressOf(s: AnimationState): number {
   return Math.max(0, Math.min(1, p));
 }
 
-function advanceShown(s: AnimationState, dt: number): void {
+function advanceShown(s: AnimationState, dt: number, still: boolean): void {
   const bursting = s.burstPhase >= 0;
   const target = bursting || s.indeterminate ? 1 : progressOf(s);
-  if (dt === 0) {
+  if (still) {
     s.shown = target;
   } else if (s.indeterminate && !bursting) {
     s.shown = Math.min(1, s.shown + dt / REVEAL_DURATION);

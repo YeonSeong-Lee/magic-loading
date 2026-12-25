@@ -234,6 +234,27 @@ test('the circle stays gone after complete() until there is new work', async ({ 
   expect(seen.reset).toBeGreaterThan(0.02);
 });
 
+test('a burst right after mounting plays, without revealing the square canvas', async ({ page }) => {
+  await open(page);
+  const { corner, frames } = await page.evaluate(async () => {
+    const w = window as any;
+    const el = await w.mount({ value: 1, renderer: 'webgl' });
+    const ctx = el.shadowRoot.querySelector('canvas').getContext('2d');
+    let done = false;
+    let corner = 0;
+    let frames = 0;
+    void el.complete().then(() => (done = true));
+    while (!done) {
+      await new Promise(requestAnimationFrame);
+      corner = Math.max(corner, ctx.getImageData(1, 1, 1, 1).data[3], ctx.getImageData(100, 0, 1, 1).data[3]);
+      frames++;
+    }
+    return { corner, frames };
+  });
+  expect(frames).toBeGreaterThan(3);
+  expect(corner).toBeLessThan(8); // alpha out of 255
+});
+
 test('importing the package without a DOM does not throw', async () => {
   const lib = await import('../dist/index.js' as string);
   expect(typeof lib.create).toBe('function');
