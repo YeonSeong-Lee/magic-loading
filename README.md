@@ -8,8 +8,11 @@ Each text string deterministically generates a distinct magic circle — a centr
 
 ![magic-loading preview](https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/demo/preview.gif)
 
+![progress from 0 to 100%](https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/docs/screenshots/progress.png)
+
 ## Features
 
+- **Progress you can read** — the circle is inscribed as the value rises, rune by rune, and the outer rim is a clockwise gauge from 12 o'clock
 - **GPU-rendered** — WebGPU first, automatic WebGL2 fallback. No SVG.
 - **Game effects** — central pentagram/star, dense rune bands, inner sawtooth ring, draw-on inscription, neon glow, completion shockwave
 - **Deterministic** — same text always produces the same magic circle
@@ -69,6 +72,10 @@ el.addEventListener('ready', (e) => console.log(e.detail.renderer));
 // Play the completion burst, then dispatch a `complete` event
 el.addEventListener('complete', () => console.log('done!'));
 await el.complete();
+
+// The circle stays gone after a burst. New progress (value below max) or
+// new text summons it again; so does reset().
+el.reset();
 
 console.log(el.activeRenderer); // 'webgpu' | 'webgl' | null
 ```
@@ -138,16 +145,27 @@ By default colors are deterministically derived from the text hash, so each text
 
 ## Animation modes
 
-- **Determinate** (`value` set): rings inscribe via the draw-on, then activate sequentially as `value/max` rises; rotation accelerates and bloom intensifies.
-- **Indeterminate** (`indeterminate` / `value` omitted): looping pulse with constant rotation, orbiting sparks and fbm energy distortion.
-- **Burst** (`.complete()`): a ~0.8s climax — full brightness, an expanding shockwave ring and flash, then fade-out. The returned Promise resolves and a `complete` event fires.
+- **Determinate** (`value` set): the undrawn circle shows as a faint sketch. As `value/max` rises it is inscribed outside-in (outer runes → inner runes → sawtooth → star) by a bright pen tip, while the outer rim fills as a literal gauge. Jumps in value glide.
+- **Indeterminate** (`indeterminate` / `value` omitted): looping pulse with constant rotation and a light orbiting the rim.
+- **Burst** (`.complete()`): a ~0.8s climax — full brightness, an expanding shockwave ring and flash, then fade-out. The circle stays gone until new work starts or `reset()` is called. With `prefers-reduced-motion`, or while offscreen, the burst is skipped. The returned Promise resolves and a `complete` event fires.
 
 ## How it works
 
 1. Input text is hashed with FNV-1a into deterministic parameters (star points, teeth count, rune-band density, glyph set, colors, rotation directions).
 2. The magic circle is rendered procedurally in a single fullscreen fragment shader (star/segment SDF, sawtooth ring, glyph-atlas rune bands, bounding circles, neon glow + tonemap).
 3. Glyphs are drawn to a Canvas2D atlas texture and sampled in the shader, tinted per ring.
-4. The same WGSL (WebGPU) and GLSL (WebGL2) shaders share one animation timeline; the renderer prefers WebGPU and falls back to WebGL2.
+4. The same WGSL (WebGPU) and GLSL (WebGL2) shaders share one animation timeline; the renderer prefers WebGPU and falls back to WebGL2. All elements on a page share one GPU device/context, so many loaders can coexist.
+
+The drawing rhythm lives in one small pure function, `chantSchedule()` in `src/core/chant.ts`.
+
+## Development
+
+```bash
+npm install
+npm run build
+npx playwright install chromium   # once
+npm test                          # renders both backends in software, needs a build
+```
 
 ## Browser support
 

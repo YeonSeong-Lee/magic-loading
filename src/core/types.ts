@@ -51,8 +51,17 @@ export interface AnimationState {
   corePulse: number;
   polyOpacity: number;
   centerOpacity: number;
+  /** Fade-in of the faint undrawn sketch, 0..1. */
   reveal: number;
   burstPhase: number;
+  /** Progress as currently drawn; glides toward the real value. */
+  shown: number;
+  /** Drawn fraction per group: [star, teeth, band0, band1]. */
+  inscription: number[];
+  /** Opacity of the outer rim (the progress gauge). */
+  gaugeOpacity: number;
+  /** True once a completion burst has played: the circle stays gone until re-armed. */
+  finished: boolean;
 }
 
 /** Flat 16×vec4 uniform block shared by both shader backends. */
@@ -61,6 +70,8 @@ export type UniformSnapshot = Float32Array;
 /** Low-level GPU backend. Timing/RAF lives in ShaderAnimator. */
 export interface ShaderBackend {
   readonly canvas: HTMLCanvasElement;
+  /** Called when the GPU device is gone for good and a new backend is needed. */
+  onLost: (() => void) | null;
   init(): Promise<boolean>;
   rebuildAtlas(params: MagicCircleParams): void;
   resize(cssSize: number, dpr: number): void;
@@ -75,6 +86,8 @@ export interface LoadingRenderer {
   setIndeterminate(indeterminate: boolean): void;
   setColors(primary: RGB, secondary: RGB, glow: RGB): void;
   triggerBurst(): Promise<void>;
+  /** Bring the circle back after a completed burst, inscribing it afresh. */
+  reset(): void;
   resize(size: number): void;
   destroy(): void;
 }

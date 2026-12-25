@@ -97,8 +97,9 @@
     <h2>Game Effects (Interactive)</h2>
     <p class="desc">
       Rendered on the GPU: a central <strong>pentagram/star</strong>, two dense <strong>rune bands</strong>,
-      an inner <strong>sawtooth ring</strong>, a summoning <strong>draw-on</strong>, neon <strong>glow</strong>,
+      an inner <strong>sawtooth ring</strong>, neon <strong>glow</strong>,
       and a <strong>shockwave burst</strong> on completion.
+      Drag <strong>Value</strong>: the circle is inscribed as progress rises, and the outer rim is the gauge.
       Active backend: <span class="badge" id="backend-badge">…</span>
     </p>
     <div class="interactive-preview" id="interactive-preview"></div>
@@ -236,7 +237,7 @@ el.remove();                // teardown</code></pre>
       </tbody>
     </table>
     <h3>Events</h3>
-    <p class="desc"><code>ready</code> — fires when a GPU backend mounts (<code>detail.renderer</code>). <code>complete</code> — fires after the burst.</p>
+    <p class="desc"><code>ready</code> — fires when a GPU backend mounts (<code>detail.renderer</code>). <code>complete</code> — fires after the burst; the circle then stays gone until progress restarts or <code>el.reset()</code>.</p>
     <h3 style="color:#a86;">Deprecated (still works)</h3>
     <p class="desc"><code>progress</code> attribute, and <code>setProgress()</code>/<code>setText()</code>/<code>destroy()</code> methods — prefer <code>value</code>/<code>indeterminate</code>, <code>el.text</code>, <code>el.remove()</code>.</p>
   </div>
@@ -290,7 +291,10 @@ el.remove();                // teardown</code></pre>
     document.getElementById('complete-btn').addEventListener('click', async (e) => {
       e.target.disabled = true;
       await el.complete();
-      e.target.disabled = false;
+      setTimeout(() => {
+        el.reset(); // summon it again for the next cast
+        e.target.disabled = false;
+      }, 600);
     });
 
     document.querySelectorAll('.seg button').forEach((b) => {

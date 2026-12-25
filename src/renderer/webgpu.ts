@@ -6,69 +6,94 @@ import { UNIFORM_BYTE_LENGTH } from './uniforms.js';
 // WebGPU types are not in the standard DOM lib; we stay dependency-free by
 // treating GPU objects as `any`. The public surface (ShaderBackend) is typed.
 
+interface SharedGPU {
+  device: any;
+  format: string;
+  pipeline: any;
+  sampler: any;
+  /** Backends to notify when the device dies. */
+  users: Set<WebGPUBackend>;
+}
+
+/** One device + pipeline for the whole page; elements only own a canvas context. */
+let sharedGPU: Promise<SharedGPU | null> | null = null;
+let deviceLosses = 0;
+/** A GPU that keeps crashing is not worth retrying — fall through to WebGL. */
+const MAX_DEVICE_LOSSES = 3;
+
+async function createSharedGPU(): Promise<SharedGPU | null> {
+  const gpu = (navigator as any).gpu;
+  if (!gpu || deviceLosses >= MAX_DEVICE_LOSSES) return null;
+  try {
+    const adapter = await gpu.requestAdapter({ powerPreference: 'low-power' });
+    if (!adapter) return null;
+    const device = await adapter.requestDevice();
+    const format = gpu.getPreferredCanvasFormat();
+    const module = device.createShaderModule({ code: WGSL_SHADER });
+    const blend = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
+    // Async creation rejects on shader errors, so a bad driver falls back to
+    // WebGL instead of leaving a blank canvas.
+    const pipeline = await device.createRenderPipelineAsync({
+      layout: 'auto',
+      vertex: { module, entryPoint: 'vs' },
+      fragment: {
+        module,
+        entryPoint: 'fs',
+        targets: [{ format, blend: { color: blend, alpha: blend } }],
+      },
+      primitive: { topology: 'triangle-list' },
+    });
+    const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+    const shared: SharedGPU = { device, format, pipeline, sampler, users: new Set() };
+    void device.lost.then(() => {
+      deviceLosses++;
+      sharedGPU = null;
+      for (const user of [...shared.users]) user.onLost?.();
+    });
+    return shared;
+  } catch {
+    return null;
+  }
+}
+
 /** Primary backend. Renders the procedural magic circle via a WGSL fullscreen triangle. */
 export class WebGPUBackend implements ShaderBackend {
   readonly canvas: HTMLCanvasElement;
+  onLost: (() => void) | null = null;
+  private shared: SharedGPU | null = null;
   private device: any = null;
   private ctx: any = null;
   private pipeline: any = null;
   private uniformBuf: any = null;
-  private sampler: any = null;
   private texture: any = null;
   private bindGroup: any = null;
-  private format = 'bgra8unorm';
-  private destroyed = false;
 
   constructor(canvas?: HTMLCanvasElement) {
     this.canvas = canvas ?? document.createElement('canvas');
   }
 
   async init(): Promise<boolean> {
-    const gpu = (navigator as any).gpu;
-    if (!gpu) return false;
-    const g = globalThis as any;
+    sharedGPU ??= createSharedGPU();
+    const shared = await sharedGPU;
+    if (!shared) {
+      sharedGPU = null;
+      return false;
+    }
     try {
-      const adapter = await gpu.requestAdapter({ powerPreference: 'low-power' });
-      if (!adapter) return false;
-      const device = await adapter.requestDevice();
-      if (!device) return false;
       const ctx = this.canvas.getContext('webgpu') as any;
       if (!ctx) return false;
-
-      this.device = device;
-      this.ctx = ctx;
-      this.format = gpu.getPreferredCanvasFormat();
-      ctx.configure({ device, format: this.format, alphaMode: 'premultiplied' });
-
-      const module = device.createShaderModule({ code: WGSL_SHADER });
-      this.pipeline = device.createRenderPipeline({
-        layout: 'auto',
-        vertex: { module, entryPoint: 'vs' },
-        fragment: {
-          module,
-          entryPoint: 'fs',
-          targets: [
-            {
-              format: this.format,
-              blend: {
-                color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-                alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-              },
-            },
-          ],
-        },
-        primitive: { topology: 'triangle-list' },
-      });
-
+      const { device, format } = shared;
+      ctx.configure({ device, format, alphaMode: 'premultiplied' });
+      const usage = (globalThis as any).GPUBufferUsage;
       this.uniformBuf = device.createBuffer({
         size: UNIFORM_BYTE_LENGTH,
-        usage: g.GPUBufferUsage.UNIFORM | g.GPUBufferUsage.COPY_DST,
+        usage: usage.UNIFORM | usage.COPY_DST,
       });
-      this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
-
-      device.lost?.then?.(() => {
-        if (!this.destroyed) this.device = null;
-      });
+      this.shared = shared;
+      this.device = device;
+      this.pipeline = shared.pipeline;
+      this.ctx = ctx;
+      shared.users.add(this);
       return true;
     } catch {
       return false;
@@ -102,7 +127,7 @@ export class WebGPUBackend implements ShaderBackend {
       entries: [
         { binding: 0, resource: { buffer: this.uniformBuf } },
         { binding: 1, resource: this.texture.createView() },
-        { binding: 2, resource: this.sampler },
+        { binding: 2, resource: this.shared!.sampler },
       ],
     });
   }
@@ -142,7 +167,8 @@ export class WebGPUBackend implements ShaderBackend {
   }
 
   destroy(): void {
-    this.destroyed = true;
+    this.shared?.users.delete(this);
+    this.shared = null;
     try {
       this.texture?.destroy?.();
     } catch {

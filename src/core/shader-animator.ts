@@ -1,8 +1,17 @@
 import type { LoadingRenderer, ShaderBackend, MagicCircleParams, RGB, AnimationState } from './types.js';
-import { createState, computeAnimationState, REVEAL_DURATION } from './animation-state.js';
+import {
+  createState,
+  computeAnimationState,
+  progressOf,
+  REVEAL_DURATION,
+  BURST_RISE,
+  BURST_END,
+} from './animation-state.js';
 import { createSnapshot, packUniforms } from '../renderer/uniforms.js';
 
 const MAX_DPR = 2;
+/** Frames stop while hidden or offscreen, so a burst is also bounded by wall clock. */
+const BURST_TIMEOUT_MS = BURST_RISE * BURST_END * 1000 + 500;
 
 /**
  * Backend-agnostic animation driver: owns the RAF/dt loop, the shared
@@ -19,7 +28,9 @@ export class ShaderAnimator implements LoadingRenderer {
   private revealElapsed = 0;
   private observer: IntersectionObserver | null = null;
   private visible = true;
-  private bursting = false;
+  private burstTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Set when new work starts mid-burst: show it once the burst ends. */
+  private rearm = false;
   private burstResolve: (() => void) | null = null;
   private reducedMotion = false;
   private mql: MediaQueryList | null = null;
@@ -68,10 +79,26 @@ export class ShaderAnimator implements LoadingRenderer {
     this.state.value = value;
     this.state.max = max;
     this.state.indeterminate = false;
+    // Reaching 100% around a burst is part of finishing, not new work.
+    if (progressOf(this.state) < 1) this.requestReset();
   }
 
   setIndeterminate(indeterminate: boolean): void {
+    if (this.state.indeterminate === indeterminate) return;
     this.state.indeterminate = indeterminate;
+    this.requestReset();
+  }
+
+  reset(): void {
+    this.rearm = false;
+    this.state.finished = false;
+    this.state.shown = 0;
+    this.revealElapsed = 0;
+  }
+
+  private requestReset(): void {
+    if (this.burstResolve) this.rearm = true;
+    else if (this.state.finished) this.reset();
   }
 
   setColors(primary: RGB, secondary: RGB, glow: RGB): void {
@@ -84,11 +111,32 @@ export class ShaderAnimator implements LoadingRenderer {
     // If a burst is already in flight, resolve the prior awaiter so it never hangs.
     this.burstResolve?.();
     this.burstResolve = null;
+    clearTimeout(this.burstTimer);
+    this.rearm = false;
     return new Promise((resolve) => {
       this.burstResolve = resolve;
-      this.bursting = true;
+      const unseen =
+        this.reducedMotion ||
+        !this.visible ||
+        this.state.finished ||
+        (typeof document !== 'undefined' && document.hidden);
+      if (unseen) {
+        this.finishBurst();
+        return;
+      }
       this.state.burstPhase = 0;
+      this.burstTimer = setTimeout(() => this.finishBurst(), BURST_TIMEOUT_MS);
     });
+  }
+
+  private finishBurst(): void {
+    clearTimeout(this.burstTimer);
+    this.state.burstPhase = -1;
+    this.state.finished = true;
+    if (this.rearm) this.reset();
+    const resolve = this.burstResolve;
+    this.burstResolve = null;
+    resolve?.();
   }
 
   resize(size: number): void {
@@ -103,6 +151,7 @@ export class ShaderAnimator implements LoadingRenderer {
     this.observer = null;
     this.mql?.removeEventListener?.('change', this.onMotionChange);
     this.mql = null;
+    clearTimeout(this.burstTimer);
     this.burstResolve?.();
     this.burstResolve = null;
     this.backend.destroy();
@@ -131,11 +180,7 @@ export class ShaderAnimator implements LoadingRenderer {
 
     computeAnimationState(this.params, this.state, t, dt);
 
-    if (this.bursting && this.state.burstPhase < 0) {
-      this.bursting = false;
-      this.burstResolve?.();
-      this.burstResolve = null;
-    }
+    if (this.burstResolve && this.state.burstPhase < 0) this.finishBurst();
 
     const canvas = this.backend.canvas;
     packUniforms(this.snap, {
