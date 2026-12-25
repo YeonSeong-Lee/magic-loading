@@ -6,7 +6,7 @@ Each text string deterministically generates a distinct magic circle — a centr
 
 [Live Demo](https://yeonseong-lee.github.io/magic-loading/)
 
-![magic-loading preview](https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/demo/preview.gif)
+![three magic circles filling with progress, then completing](https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/demo/preview.gif)
 
 ![progress from 0 to 100%](https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/docs/screenshots/progress.png)
 
@@ -192,6 +192,17 @@ npm test                          # renders both backends in software, needs a b
 ## Browser support
 
 Requires WebGPU **or** WebGL2 (effectively all modern browsers). When neither is available, the element degrades gracefully to a quiet CSS pulse rather than a magic circle.
+
+## Upgrading to 0.4.0
+
+`0.4.0` adds `variant`, `tilt` and `reset()`, and changes how existing circles look and behave:
+
+- **Circles look different.** Each text still always gives the same circle, but not the same one as before. Lines are neon: a white core in a deeper color.
+- **Progress draws the circle.** Rings are inscribed as `value` rises, and the outer rim is a gauge. At `0` only a faint sketch shows.
+- **The circle stays gone after `complete()`.** It used to come back. Set `value` below `max`, change `text` or call `reset()` to summon it again.
+- **`complete()` takes 1s**, up from 0.65s, so `await el.complete()` resolves later. It resolves at once with `prefers-reduced-motion` or offscreen.
+
+`0.3.0` was never published to npm. Coming from `0.2.x`, the next section applies too.
 
 ## Migrating from 0.2.x (breaking)
 
