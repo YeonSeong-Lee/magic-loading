@@ -219,4 +219,4 @@ Requires WebGPU **or** WebGL2 (effectively all modern browsers). When neither is
 
 ## License
 
-MIT
+[MIT](https://github.com/YeonSeong-Lee/magic-loading/blob/main/LICENSE)
