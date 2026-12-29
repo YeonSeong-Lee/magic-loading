@@ -10,6 +10,21 @@ async function openDemo(page: Page) {
   await expect(page.locator('#backend-badge')).toHaveText(/WebGPU|WebGL/);
 }
 
+// A software-rendered burst can finish between two Playwright calls. Capture
+// the button state at each real completion, then check that cast() cleared it.
+async function trackCasts(page: Page) {
+  const snapshot = await page.evaluateHandle(() => {
+    const button = document.getElementById('complete-btn')!;
+    const busyAtCompletion: (string | null)[] = [];
+    document.getElementById('circle')!.addEventListener('complete', () => {
+      busyAtCompletion.push(button.getAttribute('aria-busy'));
+    });
+    return () => ({ busyAtCompletion, busy: button.hasAttribute('aria-busy') });
+  });
+  return (count: number) => expect.poll(() => snapshot.evaluate(read => read()), { timeout: 10_000 })
+    .toEqual({ busyAtCompletion: Array(count).fill('true'), busy: false });
+}
+
 test('editing a circle, exporting it and restoring defaults', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openDemo(page);
@@ -48,7 +63,7 @@ test('editing a circle, exporting it and restoring defaults', async ({ page, con
 test('dragging changes tilt without firing a spell, click and Enter cast again', async ({ page }) => {
   await openDemo(page);
   const target = page.locator('#surface');
-  const cast = page.locator('#complete-btn');
+  const expectCasts = await trackCasts(page);
   const box = (await target.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -57,13 +72,11 @@ test('dragging changes tilt without firing a spell, click and Enter cast again',
   await page.mouse.move(x, y + 90);
   await page.mouse.up();
   await expect(page.locator('#circle')).not.toHaveAttribute('tilt', '0');
-  await expect(cast).not.toHaveAttribute('aria-busy');
+  await expectCasts(0);
   await target.click();
-  await expect(cast).toHaveAttribute('aria-busy', 'true');
-  await expect(cast).not.toHaveAttribute('aria-busy');
+  await expectCasts(1);
   await page.getByLabel('Spell text').press('Enter');
-  await expect(cast).toHaveAttribute('aria-busy', 'true');
-  await expect(cast).not.toHaveAttribute('aria-busy');
+  await expectCasts(2);
   await page.getByText('Focus mode').click();
   await expect(page.locator('#editor')).toBeHidden();
   await expect(page.locator('#terrace')).toBeHidden();
@@ -84,39 +97,39 @@ test('scroll tilts the live circle, casts once per descent and restores the edit
   await openDemo(page);
   const circle = page.locator('#circle');
   const tilt = page.getByLabel('Tilt', { exact: true });
-  const cast = page.locator('#complete-btn');
+  const expectCasts = await trackCasts(page);
   await tilt.fill('16');
   await scrollScene(page, .4);
   await expect(circle).toHaveAttribute('tilt', '43');
   await expect(page.locator('#tilt-slider')).toHaveValue('16');
-  await expect(cast).not.toHaveAttribute('aria-busy');
+  await expectCasts(0);
   await page.locator('[data-open="export"]').evaluate((button: HTMLButtonElement) => button.click());
   await expect(page.locator('#snippet')).toContainText('tilt="16"');
   await page.keyboard.press('Escape');
 
   await scrollScene(page, .83);
   await expect(circle).toHaveAttribute('tilt', '70');
-  await expect(cast).toHaveAttribute('aria-busy', 'true');
-  await expect(cast).not.toHaveAttribute('aria-busy');
+  await expectCasts(1);
   await scrollScene(page, .6);
   await expect(circle).not.toHaveAttribute('tilt', '70');
   await scrollScene(page, .9);
   await expect(circle).toHaveAttribute('tilt', '70');
-  await expect(cast).not.toHaveAttribute('aria-busy');
+  await expectCasts(1);
 
   await scrollScene(page, 0);
   await expect(circle).toHaveAttribute('tilt', '16');
   await expect(tilt).toBeVisible();
   await scrollScene(page, 1);
-  await expect(cast).toHaveAttribute('aria-busy', 'true');
+  await expectCasts(2);
 });
 
 test('jumping to the video bypasses the scroll cast', async ({ page }) => {
   await openDemo(page);
+  const expectCasts = await trackCasts(page);
   await page.getByRole('link', { name: 'Video', exact: true }).click();
   await expect(page.locator('#play-video')).toBeInViewport();
   await expect(page.locator('#journey')).toHaveClass(/landed/);
-  await expect(page.locator('#complete-btn')).not.toHaveAttribute('aria-busy');
+  await expectCasts(0);
   await expect(page.locator('.spark')).toHaveCount(0);
 });
 
@@ -124,6 +137,7 @@ test.describe('scrolling on touch screens', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test('the controls stay usable before the descent and the landed ring supports tap and scroll', async ({ page }) => {
     await openDemo(page);
+    const expectCasts = await trackCasts(page);
     await scrollScene(page, 0);
     await expect(page.locator('#complete-btn')).toBeInViewport();
     await expect(page.locator('#circle')).toHaveAttribute('tilt', '0');
@@ -134,9 +148,9 @@ test.describe('scrolling on touch screens', () => {
     const ring = page.locator('#surface');
     await expect(ring).toHaveCSS('touch-action', /pan-y/);
     await expect(ring).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('#complete-btn')).not.toHaveAttribute('aria-busy');
+    await expectCasts(1);
     await ring.tap();
-    await expect(page.locator('#complete-btn')).toHaveAttribute('aria-busy', 'true');
+    await expectCasts(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(ring).toHaveCSS('touch-action', 'none');
