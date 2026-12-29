@@ -250,3 +250,125 @@ test.describe('small touch screens', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   });
 });
+
+test('a shared spell restores text, palette, loop, progress, tilt and explicit size on mobile', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openDemo(page);
+  const name = '별빛 & 달 #2 + "blue" <✨>';
+  await page.getByLabel('Spell text').fill(name);
+  await page.getByLabel('Seal', { exact: true }).check();
+  await page.getByRole('button', { name: 'Custom colors' }).click();
+  await page.getByLabel('Runes').fill('#34effe');
+  await page.keyboard.press('Escape');
+  await page.locator('#progress-slider').fill('38');
+  await page.locator('#loop-btn').click();
+  await page.locator('#tilt-slider').fill('47');
+  await page.getByRole('button', { name: 'Rendering settings' }).click();
+  await page.locator('#size-slider').fill('176');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Share spell' }).click();
+  await page.getByRole('button', { name: 'Copy link' }).click();
+  await expect(page.locator('#share-status')).toHaveText('Link copied!');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(new URL(link).hash).toContain('spell=');
+  expect(new URL(link).search).toBe('');
+  await expect(page).toHaveURL(link);
+  await page.goto('about:blank');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(link);
+  const circle = page.locator('#circle');
+  await expect(circle).toHaveAttribute('text', name);
+  await expect(circle).toHaveAttribute('variant', 'seal');
+  await expect(circle).toHaveAttribute('size', '176');
+  await expect(circle).toHaveAttribute('tilt', '47');
+  await expect(circle).toHaveCSS('--ml-color-primary', '#34effe');
+  await expect(circle).toHaveJSProperty('indeterminate', true);
+  await page.locator('#loop-btn').click();
+  await expect(circle).toHaveJSProperty('value', 0.38);
+  await page.goto(link.split('#')[0] + '#spell=Test&palette=custom&colors=invalid&tilt=999&variant=bad&size=0');
+  await expect(circle).toHaveAttribute('text', 'Test');
+  await expect(circle).toHaveAttribute('tilt', '0');
+  await expect(circle).toHaveAttribute('variant', 'summon');
+  await expect(circle).toHaveCSS('--ml-color-primary', '#a67aff');
+});
+
+test('gallery uses still canvases and applies a preset to all code formats', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('button', { name: 'Gallery' }).click();
+  const gallery = page.locator('#presets');
+  await expect(gallery.locator('button')).toHaveCount(6);
+  await expect.poll(() => gallery.locator('canvas').evaluateAll((canvases: HTMLCanvasElement[]) =>
+    canvases.filter(canvas => canvas.getContext('2d')!.getImageData(0, 0, 256, 256).data.some(v => v > 0)).length
+  )).toBe(6);
+  await gallery.getByRole('button', { name: /Moonrise/ }).click();
+  await expect(page.locator('#circle')).toHaveAttribute('variant', 'seal');
+  await expect(page.locator('#circle')).toHaveCSS('--ml-color-primary', '#4bdcff');
+  await page.locator('#text-input').fill('빛 </script> "moon"');
+  await page.locator('#tilt-slider').fill('40');
+  await page.getByRole('button', { name: 'Get code' }).click();
+  const snippet = page.locator('#snippet');
+  await expect(snippet).toContainText('size="160"');
+  await expect(snippet).toContainText('tilt="40"');
+  for (const name of ['React', 'Vue']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(snippet).toContainText('import { create }');
+    await expect(snippet).toContainText('\\u003c/script>');
+    await expect(snippet).toContainText('"variant": "seal"');
+    await expect(snippet).toContainText('--ml-color-primary: #4bdcff');
+    await expect(snippet).toContainText(name === 'React' ? 'useEffect' : 'onMounted');
+  }
+});
+
+test('simulated upload and API request finish independently of the original spell', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openDemo(page);
+  await page.locator('#progress-slider').fill('42');
+  await page.getByRole('button', { name: 'Try loading' }).click();
+  const preview = page.locator('#task-preview magic-loading');
+  await expect(preview).toHaveJSProperty('indeterminate', false);
+  await expect.poll(() => preview.evaluate((el: any) => el.value)).toBeGreaterThan(0);
+  await expect(page.locator('#task-status')).toHaveText('Upload complete', { timeout: 6500 });
+  await page.getByRole('button', { name: 'API request' }).click();
+  await expect(preview).toHaveJSProperty('indeterminate', true);
+  await expect(page.locator('#task-status')).toHaveText('Response received');
+  await page.getByRole('button', { name: 'Run again' }).click();
+  await page.getByRole('button', { name: 'Stop simulation' }).click();
+  await expect(preview).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#circle')).toHaveJSProperty('value', 0.42);
+});
+
+test('image downloads contain a transparent PNG and multiple GIF frames', async ({ page }) => {
+  test.setTimeout(45000);
+  await openDemo(page);
+  await page.getByRole('button', { name: 'Share spell' }).click();
+  for (const format of ['png', 'gif']) {
+    const pending = page.waitForEvent('download');
+    await page.locator('[data-save="' + format + '"]').click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe('magic-loading.' + format);
+    const stream = await download.createReadStream();
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    const bytes = Buffer.concat(chunks);
+    if (format === 'png') {
+      const result = await page.evaluate(async data => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = image.width;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+        return [image.width, image.height, pixels[3], pixels.some((v, i) => i % 4 === 3 && v > 150)];
+      }, bytes.toString('base64'));
+      expect(result).toEqual([512, 512, 0, true]);
+    } else {
+      expect(bytes.subarray(0, 6).toString()).toBe('GIF89a');
+      expect([bytes.readUInt16LE(6), bytes.readUInt16LE(8)]).toEqual([320, 320]);
+      expect(bytes.toString('latin1').split('\x21\xf9\x04').length).toBeGreaterThan(3);
+      expect(bytes.at(-1)).toBe(0x3b);
+    }
+  }
+});

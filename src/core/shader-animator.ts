@@ -24,6 +24,7 @@ export class ShaderAnimator implements LoadingRenderer {
   private snap = createSnapshot();
   private view = createView(0);
   private rafId: number | null = null;
+  private running = false;
   private lastTime = 0;
   private startTime = 0;
   private revealElapsed = 0;
@@ -51,6 +52,18 @@ export class ShaderAnimator implements LoadingRenderer {
     return Math.min(typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : 1, MAX_DPR);
   }
 
+  get finished(): boolean {
+    return this.state.finished;
+  }
+
+  // Coalesce mutations into one frame. Static and completed circles sleep
+  // until a property, visibility, motion preference or GPU resource changes.
+  private invalidate = (): void => {
+    if (this.running && this.visible && this.rafId === null) {
+      this.rafId = requestAnimationFrame(this.tick);
+    }
+  };
+
   start(): void {
     this.backend.resize(this.size, this.dpr);
     this.backend.rebuildAtlas(this.params);
@@ -64,7 +77,13 @@ export class ShaderAnimator implements LoadingRenderer {
     if (typeof IntersectionObserver !== 'undefined') {
       this.observer = new IntersectionObserver(
         (entries) => {
-          this.visible = entries[0]?.isIntersecting ?? true;
+          const visible = entries[entries.length - 1]?.isIntersecting ?? true;
+          if (visible === this.visible) return;
+          this.visible = visible;
+          if (visible) {
+            this.lastTime = performance.now();
+            this.invalidate();
+          }
         },
         { threshold: 0 },
       );
@@ -73,6 +92,8 @@ export class ShaderAnimator implements LoadingRenderer {
 
     this.startTime = performance.now();
     this.lastTime = this.startTime;
+    this.running = true;
+    this.backend.onRestored = this.invalidate;
     this.tick(this.startTime);
   }
 
@@ -82,12 +103,14 @@ export class ShaderAnimator implements LoadingRenderer {
     this.state.indeterminate = false;
     // Reaching 100% around a burst is part of finishing, not new work.
     if (progressOf(this.state) < 1) this.requestReset();
+    this.invalidate();
   }
 
   setIndeterminate(indeterminate: boolean): void {
     if (this.state.indeterminate === indeterminate) return;
     this.state.indeterminate = indeterminate;
     this.requestReset();
+    this.invalidate();
   }
 
   reset(): void {
@@ -95,6 +118,7 @@ export class ShaderAnimator implements LoadingRenderer {
     this.state.finished = false;
     this.state.shown = 0;
     this.revealElapsed = 0;
+    this.invalidate();
   }
 
   private requestReset(): void {
@@ -106,10 +130,12 @@ export class ShaderAnimator implements LoadingRenderer {
     this.colorPrimary = primary;
     this.colorSecondary = secondary;
     this.colorGlow = glow;
+    this.invalidate();
   }
 
   setTilt(degrees: number): void {
     this.view = createView(degrees);
+    this.invalidate();
   }
 
   triggerBurst(): Promise<void> {
@@ -127,10 +153,14 @@ export class ShaderAnimator implements LoadingRenderer {
         (typeof document !== 'undefined' && document.hidden);
       if (unseen) {
         this.finishBurst();
+        this.invalidate();
         return;
       }
       this.state.burstPhase = 0;
-      this.burstTimer = setTimeout(() => this.finishBurst(), BURST_TIMEOUT_MS);
+      this.burstTimer = setTimeout(() => {
+        this.finishBurst();
+        this.invalidate();
+      }, BURST_TIMEOUT_MS);
     });
   }
 
@@ -148,9 +178,12 @@ export class ShaderAnimator implements LoadingRenderer {
     this.size = size;
     this.backend.resize(size, this.dpr);
     this.backend.rebuildAtlas(this.params);
+    this.invalidate();
   }
 
   destroy(): void {
+    this.running = false;
+    this.backend.onRestored = null;
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.rafId = null;
     this.observer?.disconnect();
@@ -165,14 +198,14 @@ export class ShaderAnimator implements LoadingRenderer {
 
   private onMotionChange = (e: MediaQueryListEvent): void => {
     this.reducedMotion = e.matches;
+    if (this.reducedMotion && this.burstResolve) this.finishBurst();
+    this.lastTime = performance.now();
+    this.invalidate();
   };
 
   private tick = (now: number): void => {
-    this.rafId = requestAnimationFrame(this.tick);
-    if (!this.visible) {
-      this.lastTime = now;
-      return;
-    }
+    this.rafId = null;
+    if (!this.visible || !this.running) return;
 
     const reduced = this.reducedMotion;
     const t = reduced ? this.startTime : now;
@@ -204,5 +237,6 @@ export class ShaderAnimator implements LoadingRenderer {
       reducedMotion: reduced,
     });
     this.backend.render(this.snap);
+    if (!reduced && !this.state.finished) this.invalidate();
   };
 }

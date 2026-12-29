@@ -6,6 +6,8 @@ Each text string deterministically generates a distinct magic circle — a centr
 
 [Live Demo](https://magic-loading.yeonseong.dev/) · [Watch the video](https://youtu.be/gZOFd_hRHfE)
 
+In the demo, pick a spell from **Gallery** and use **Try loading** to test it with a simulated upload or API request. **Share** lets you copy an editable link or download a PNG or GIF. **Get code** generates HTML, React and Vue examples with your settings.
+
 [![Watch the 32-second video: an ordinary loading window turns into a magic circle](https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/docs/screenshots/video.jpg)](https://youtu.be/gZOFd_hRHfE)
 
 <sub>32 seconds, sound on. Contains flashing lights.</sub>
@@ -65,7 +67,7 @@ Every attribute reflects to a JS property (e.g. `el.value = 0.6`).
 | `value` | `number` | `0` | Progress, `0..max` (aligns with native `<progress>`) |
 | `max` | `number` | `1` | Progress upper bound |
 | `indeterminate` | `boolean` | `false` | Spinner mode (also implied when `value` is omitted) |
-| `size` | `number` | `120` | Width/height in pixels |
+| `size` | `number` | `120` | Square size in pixels. The circle scales down to fit narrower containers. |
 | `label` | `string` | `text` | Accessible name (exposed via ARIA `progressbar`) |
 | `renderer` | `auto` \| `webgpu` \| `webgl` | `auto` | Force a backend |
 
@@ -196,6 +198,8 @@ npm test                          # renders both backends in software, needs a b
 ## Browser support
 
 Requires WebGPU **or** WebGL2 (effectively all modern browsers). When neither is available, the element degrades gracefully to a quiet CSS pulse rather than a magic circle.
+
+Calling `complete()` also stops the CSS pulse and clears the progress bar's busy state, even for indeterminate loaders. The component stops scheduling frames after completion. With reduced motion enabled, it redraws only when a setting or the rendering context changes.
 
 ## Upgrading to 0.4.0
 

@@ -94,6 +94,8 @@ export interface ShaderBackend {
   readonly canvas: HTMLCanvasElement;
   /** Called when the GPU device is gone for good and a new backend is needed. */
   onLost: (() => void) | null;
+  /** Redraw a still frame after the shared context restores itself. */
+  onRestored?: (() => void) | null;
   init(): Promise<boolean>;
   /** Bake the runes for the current canvas size; call after `resize`. */
   rebuildAtlas(params: MagicCircleParams): void;

@@ -101,6 +101,8 @@ let sharedGL: SharedGL | null = null;
 export class WebGLBackend implements ShaderBackend {
   readonly canvas: HTMLCanvasElement;
   onLost: (() => void) | null = null; // the shared context restores itself
+  onRestored: (() => void) | null = null;
+  private redraw = () => this.onRestored?.();
   private shared: SharedGL | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private tex: WebGLTexture | null = null;
@@ -117,6 +119,7 @@ export class WebGLBackend implements ShaderBackend {
     if (!sharedGL || !this.ctx) return false;
     this.shared = sharedGL;
     this.shared.users++;
+    this.shared.canvas.addEventListener('webglcontextrestored', this.redraw);
     return true;
   }
 
@@ -130,7 +133,6 @@ export class WebGLBackend implements ShaderBackend {
     this.canvas.width = px;
     this.canvas.height = px;
     this.canvas.style.width = `${cssSize}px`;
-    this.canvas.style.height = `${cssSize}px`;
   }
 
   render(uniforms: UniformSnapshot): void {
@@ -149,6 +151,7 @@ export class WebGLBackend implements ShaderBackend {
 
   destroy(): void {
     this.dropTexture();
+    this.shared?.canvas.removeEventListener('webglcontextrestored', this.redraw);
     this.shared?.release();
     this.shared = null;
     this.ctx = null;

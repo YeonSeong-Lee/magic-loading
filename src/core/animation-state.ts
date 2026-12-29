@@ -42,24 +42,26 @@ export function computeAnimationState(
   dt: number,
   still = false,
 ): void {
+  if (!s.finished) {
+    advanceShown(s, dt, still);
+    s.inscription = chantSchedule(s.shown);
+
+    if (s.burstPhase >= 0) {
+      updateBurst(params, s, dt);
+    } else if (s.indeterminate) {
+      updateIndeterminate(params, s, now, dt);
+    } else {
+      updateDeterminate(params, s, dt);
+    }
+  }
+
+  // The frame that ends a burst is the last one drawn. Clear the motes too.
   if (s.finished) {
     s.ringOpacities.fill(0);
     s.gaugeOpacity = 0;
     s.motes = 0;
     s.glowIntensity = 0;
     s.corePulse = 0;
-    return;
-  }
-
-  advanceShown(s, dt, still);
-  s.inscription = chantSchedule(s.shown);
-
-  if (s.burstPhase >= 0) {
-    updateBurst(params, s, dt);
-  } else if (s.indeterminate) {
-    updateIndeterminate(params, s, now, dt);
-  } else {
-    updateDeterminate(params, s, dt);
   }
 }
 

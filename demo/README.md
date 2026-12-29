@@ -2,6 +2,16 @@
 
 Run `npm run build` and serve the repository root over localhost. Open `/demo/` to try the current build. `npx playwright test tests/demo.spec.ts` exercises the editor against that build without starting a server.
 
+## Using the spellbook
+
+- **Gallery** shows six still previews. Choosing one applies its text, circle style and colors.
+- **Try loading** simulates a file upload with progress or an API request of unknown duration. It runs on a separate loader without sending data or changing the editor.
+- **Share** copies a link with the spell settings in the URL fragment. Editing a spell also updates the address bar. Anyone with the link can read the spell text and customize their own copy.
+- **Share → PNG or GIF** renders just the circle in the browser. PNG preserves full transparency at 512 × 512. The 320 × 320 GIF loops over 36 frames and uses one transparent color. Both exports and the gallery previews use WebGL 2.
+- **Get code** generates a plain HTML snippet, a React component or a Vue 3 single-file component. Automatic preview sizing exports at 160 px. Set a specific size in Rendering settings to override it.
+
+The build creates `demo/build/artwork.js` separately from the library. The gallery and image downloads load this module on demand. It bundles the project's WebGL renderer and the MIT-licensed `gifenc` encoder. Neither the encoder nor the demo assets are shipped in the npm package.
+
 ## Deployment
 
 The [Pages workflow](../.github/workflows/deploy-demo.yml) publishes the HTML, assets and library on pushes to `main`. It adjusts the import because `dist/` sits beside `index.html` in the published site. The Cloudflare Worker serves the same files at [magic-loading.yeonseong.dev](https://magic-loading.yeonseong.dev/). Only changes to the Worker or its routes need a separate `npx wrangler deploy --config demo/wrangler.jsonc`.

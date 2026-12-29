@@ -44,6 +44,10 @@
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16q-2 0-2-2V4q0-2 2-2h10q2 0 2 2"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="share-icon" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M7 10H4v11h16V10h-3"/></symbol>
+    <symbol id="gallery-icon" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM3 14h7v7H3zM14 14h7v7h-7zM17.5 2v9M13 6.5h9"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6"/></symbol>
+    <symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M10 1h4m-2 8v4l3 2m3-9 2-2"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/></symbol>
   </svg>
 
@@ -55,6 +59,7 @@
       <a href="#video" aria-label="Video"><svg><use href="#play"/></svg><span>Video</span></a>
       <button data-open="guide" aria-label="Guide"><svg><use href="#book"/></svg><span>Guide</span></button>
       <a href="https://github.com/YeonSeong-Lee/magic-loading" aria-label="GitHub" target="_blank" rel="noopener"><svg><use href="#github"/></svg><span>GitHub</span></a>
+      <button data-open="share" aria-label="Share spell" title="Share spell"><svg><use href="#share-icon"/></svg><span>Share</span></button>
       <button class="outlined" data-open="export"><svg><use href="#code"/></svg>Get code</button>
     </nav>
   </header>
@@ -91,6 +96,7 @@
     <form class="panel" id="editor" aria-labelledby="editor-title">
       <div class="row">
         <h2 id="editor-title">Spellbook</h2>
+        <button type="button" data-open="gallery" class="muted"><svg><use href="#gallery-icon"/></svg>Gallery</button>
         <button type="reset" class="muted"><svg><use href="#reset"/></svg>Reset</button>
       </div>
       <div>
@@ -131,7 +137,10 @@
         </div>
         <input type="range" id="tilt-slider" min="0" max="70" value="0">
       </div>
-      <button id="complete-btn" class="primary"><svg><use href="#stars"/></svg><span>Cast spell</span></button>
+      <div class="actions">
+        <button type="button" data-open="simulation" class="secondary"><svg><use href="#timer"/></svg>Try loading</button>
+        <button id="complete-btn" class="primary"><svg><use href="#stars"/></svg><span>Cast spell</span></button>
+      </div>
     </form>
   </main>
 
@@ -255,9 +264,46 @@ update(<span class="number">65</span>); <span class="comment">// 65% loaded</spa
       <a href="https://github.com/YeonSeong-Lee/magic-loading#usage" target="_blank" rel="noopener">API reference ↗</a>
     </div>
   </dialog>
+  <dialog id="gallery" aria-labelledby="gallery-title">
+    <h2 id="gallery-title">Spell gallery</h2>
+    <p>Choose a circle to edit in your spellbook.</p>
+    <div id="presets"></div>
+  </dialog>
+  <dialog id="simulation" aria-labelledby="simulation-title">
+    <h2 id="simulation-title">Try loading</h2>
+    <div class="switcher" role="group" aria-label="Simulated task">
+      <button data-task="upload" aria-pressed="true">File upload</button>
+      <button data-task="request" aria-pressed="false">API request</button>
+    </div>
+    <div id="task-preview"></div>
+    <p id="task-status" role="status"></p>
+    <button class="primary" id="run-task">Stop simulation</button>
+    <small>This simulation runs locally. Nothing is sent.</small>
+  </dialog>
+  <dialog id="share" aria-labelledby="share-title">
+    <h2 id="share-title">Share spell</h2>
+    <p>Anyone with this link can open and edit a copy of your spell.</p>
+    <div class="input">
+      <input id="spell-url" type="text" aria-label="Spell link" readonly>
+      <button id="copy-link"><svg><use href="#copy"/></svg>Copy link</button>
+    </div>
+    <h3>Save the circle</h3>
+    <div class="actions">
+      <button class="secondary" data-save="png"><svg><use href="#download"/></svg>PNG</button>
+      <button class="secondary" data-save="gif"><svg><use href="#download"/></svg>GIF</button>
+    </div>
+    <small>Transparent PNG · 512 × 512</small>
+    <small>Looping GIF · 320 × 320</small>
+    <div id="share-status" role="status"></div>
+  </dialog>
   <dialog id="export" aria-labelledby="export-title">
     <h2 id="export-title">Get code</h2>
-    <p>Paste this into an HTML page to recreate your loader.</p>
+    <div class="switcher" role="group" aria-label="Code format">
+      <button data-format="html" aria-pressed="true">HTML</button>
+      <button data-format="react" aria-pressed="false">React</button>
+      <button data-format="vue" aria-pressed="false">Vue</button>
+    </div>
+    <p id="code-help"></p>
     <pre><code id="snippet"></code></pre>
     <button class="primary" id="copy-btn" data-copy="snippet"><svg><use href="#copy"/></svg><span>Copy code</span></button>
     <div class="links">

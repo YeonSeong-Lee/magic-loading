@@ -1,3 +1,5 @@
+import { codeFor, readSpell, spellLink } from './spell-tools.js';
+
 const $ = id => document.getElementById(id);
 const circle = $('circle');
 const editor = $('editor');
@@ -96,7 +98,9 @@ const palettes = {
 const channels = ['primary', 'secondary', 'glow'];
 const pickers = channels.map(channel => $('pick-' + channel));
 
+let paletteName;
 function applyPalette(name) {
+  paletteName = name;
   const colors = name === 'custom' ? pickers.map(input => input.value) : palettes[name];
   channels.forEach((channel, i) => {
     circle.style.setProperty('--ml-color-' + channel, colors?.[i] ?? '');
@@ -205,8 +209,60 @@ function reset() {
 editor.onreset = event => {
   event.preventDefault();
   reset();
+  clearTimeout(linkTimer);
+  if (location.hash.startsWith('#spell=')) history.replaceState(history.state, '', location.pathname + location.search);
 };
-reset();
+// Use the editor's angle and chosen size, never the temporary scroll projection
+// or the large pixel dimensions of the live stage.
+function currentSpell() {
+  return {
+    text: spell.value, variant: editor.elements.variant.value,
+    palette: paletteName, colors: paletteName === 'derived' ? null : pickers.map(input => input.value),
+    progress: progress.valueAsNumber, loop: loop.getAttribute('aria-pressed') === 'true',
+    tilt: tilt.valueAsNumber, size: preferredSize, renderer: renderer.value,
+  };
+}
+
+// Keep address-bar copies useful too. Replacing the entry avoids a new Back
+// history item on every slider change and doesn't scroll to an anchor.
+let linkTimer;
+function rememberSpell() {
+  clearTimeout(linkTimer);
+  linkTimer = setTimeout(() => {
+    history.replaceState(history.state, '', spellLink(currentSpell()));
+  }, 120);
+}
+for (const element of [editor, $('settings-dialog'), $('palette')]) {
+  element.addEventListener('input', rememberSpell);
+}
+document.addEventListener('click', event => {
+  if (event.target.closest('#loop-btn, #random, #fit, #derived, [data-color], [data-spell], #presets button')) {
+    rememberSpell();
+  }
+});
+
+function restoreLink() {
+  clearTimeout(linkTimer);
+  const saved = readSpell(location.hash, palettes);
+  if (!saved) return false;
+  spell.value = saved.text;
+  editor.elements.variant.value = saved.variant;
+  if (saved.palette === 'custom') pickers.forEach((input, i) => { input.value = saved.colors[i]; });
+  applyPalette(saved.palette);
+  progress.value = saved.progress;
+  loop.setAttribute('aria-pressed', String(saved.loop));
+  drawProgress();
+  tilt.value = saved.tilt;
+  drawTilt();
+  preferredSize = saved.size;
+  fit();
+  renderer.value = saved.renderer;
+  renderSpell();
+  window.scrollTo(0, 0);
+  return true;
+}
+if (!restoreLink()) reset();
+window.addEventListener('hashchange', restoreLink);
 
 // The shader's shockwave ends at the canvas bounds. Carry a few embers
 // past that edge, using the same timing as the flash in burstAt().
@@ -270,7 +326,10 @@ surface.onpointermove = event => {
   tilt.value = Math.round(drag.start === 0 ? Math.abs(delta) : drag.start + delta);
   drawTilt();
 };
-surface.onpointerup = () => { if (drag) drag.id = null; };
+surface.onpointerup = () => {
+  if (drag?.moved) rememberSpell();
+  if (drag) drag.id = null;
+};
 surface.onpointercancel = () => { drag = null; };
 surface.onclick = event => {
   if (!drag?.moved || event.detail === 0) cast();
@@ -371,23 +430,146 @@ const layout = new ResizeObserver(() => updateJourney());
 layout.observe($('demo'));
 layout.observe(terrace);
 
-// Serialize the actual element so a copied example always matches the preview.
-function showCode() {
-  renderSpell();
-  const example = circle.cloneNode(false);
-  example.removeAttribute('id');
-  example.removeAttribute('label');
-  example.tilt = tilt.valueAsNumber;
-  if (example.indeterminate) example.removeAttribute('value');
-  if (example.getAttribute('renderer') === 'auto') example.removeAttribute('renderer');
-  if (!example.tilt) example.removeAttribute('tilt');
-  const markup = example.outerHTML.replace('<magic-loading ', '<magic-loading\n  ')
-    .replace(/" (?=[a-z]+=)/g, '"\n  ').replace('></magic-loading>', '\n></magic-loading>');
-  $('snippet').textContent =
-    '<script src="https://unpkg.com/@yeonseong/magic-loading@0.4.0/dist/index.global.js"></script>\n\n' +
-    markup;
+function selectButton(button) {
+  for (const option of button.parentElement.children) {
+    option.setAttribute('aria-pressed', String(option === button));
+  }
+}
+
+function showCode(button) {
+  selectButton(button);
+  const format = button.dataset.format;
+  $('code-help').textContent = format === 'html'
+    ? 'Paste this into a UTF-8 HTML page. No installation needed.'
+    : 'Install @yeonseong/magic-loading, then save this as ' + (format === 'react' ? 'SpellLoader.jsx.' : 'SpellLoader.vue.');
+  $('snippet').textContent = codeFor(format, currentSpell());
+  $('snippet').parentElement.scrollTop = 0;
   $('copy-btn').querySelector('span').textContent = 'Copy code';
 }
+for (const button of document.querySelectorAll('[data-format]')) button.onclick = () => showCode(button);
+
+function showGallery() {
+  if ($('presets').childElementCount) return;
+  for (const [name, [variant, palette]] of Object.entries(spells)) {
+    const button = document.createElement('button');
+    const label = document.createElement('small');
+    const canvas = document.createElement('canvas');
+    const colors = palettes[palette];
+    canvas.width = canvas.height = 256;
+    canvas.setAttribute('aria-hidden', 'true');
+    button.style.setProperty('--swatch', colors[0]);
+    label.textContent = variant[0].toUpperCase() + variant.slice(1);
+    button.append(canvas, name, label);
+    button.onclick = () => {
+      selectSpell(name);
+      $('gallery').close();
+    };
+    $('presets').append(button);
+    import('../build/artwork.js').then(({ drawStill }) =>
+      drawStill(canvas, { text: name, variant, colors, tilt: 0, progress: 100 })
+    ).catch(() => {
+      // Text presets remain useful even without a GPU.
+      canvas.remove();
+    });
+  }
+}
+
+// Run each task on an independent loader. Cancelling it or switching tasks
+// leaves the original progress slider, loop and scroll scene untouched.
+let taskTimer;
+function stopTask() {
+  clearInterval(taskTimer);
+  taskTimer = null;
+  $('task-preview').replaceChildren();
+  $('run-task').textContent = 'Run again';
+}
+function runTask(button) {
+  stopTask();
+  selectButton(button);
+  const upload = button.dataset.task === 'upload';
+  const loader = circle.cloneNode(false);
+  loader.removeAttribute('id');
+  loader.size = 180;
+  loader.tilt = tilt.valueAsNumber;
+  loader.label = upload ? 'File upload' : 'API request';
+  if (upload) loader.value = 0;
+  else loader.indeterminate = true;
+  $('task-preview').append(loader);
+  $('run-task').textContent = 'Stop simulation';
+  const status = $('task-status');
+  const count = document.createElement('span');
+  count.setAttribute('aria-hidden', 'true');
+  status.textContent = upload ? 'Uploading spellbook.zip ' : 'Waiting for a response…';
+  if (upload) status.append(count);
+  const start = performance.now();
+  taskTimer = setInterval(async () => {
+    const progress = Math.min(100, Math.floor((performance.now() - start) / (upload ? 35 : 25)));
+    if (upload) {
+      loader.value = progress / 100;
+      count.textContent = progress + '%';
+    }
+    if (progress < 100) return;
+    clearInterval(taskTimer);
+    await loader.complete();
+    if (!loader.isConnected) return;
+    stopTask();
+    $('task-preview').textContent = '✓';
+    status.textContent = upload ? 'Upload complete' : 'Response received';
+  }, 50);
+}
+for (const button of document.querySelectorAll('[data-task]')) button.onclick = () => runTask(button);
+$('run-task').onclick = () => {
+  if (taskTimer !== null) {
+    stopTask();
+    $('task-status').textContent = 'Simulation stopped';
+  } else runTask(document.querySelector('[data-task][aria-pressed=true]'));
+};
+$('simulation').onclose = stopTask;
+
+$('spell-url').onclick = event => event.target.select();
+$('copy-link').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('spell-url').value);
+    $('share-status').textContent = 'Link copied!';
+  } catch {
+    $('spell-url').select();
+    $('share-status').textContent = 'Select and copy the link manually.';
+  }
+};
+
+const saves = document.querySelectorAll('[data-save]');
+let saving;
+$('share').onclose = () => saving?.abort();
+for (const button of saves) {
+  button.onclick = async () => {
+    const format = button.dataset.save;
+    const status = $('share-status');
+    const spell = currentSpell();
+    const controller = new AbortController();
+    saving = controller;
+    for (const option of saves) option.disabled = true;
+    status.textContent = 'Preparing image…';
+    try {
+      const { renderFile } = await import('../build/artwork.js');
+      const blob = await renderFile(spell, format, controller.signal, percent => {
+        status.textContent = 'Creating GIF… ' + percent + '%';
+      });
+      if (controller.signal.aborted) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'magic-loading.' + format;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      status.textContent = 'Download started';
+    } catch {
+      if (!controller.signal.aborted) status.textContent = 'Could not save the image. Try a browser with WebGL 2 enabled.';
+    } finally {
+      saving = null;
+      for (const option of saves) option.disabled = false;
+    }
+  };
+}
+
 document.querySelectorAll('[data-copy]').forEach(button => {
   const code = $(button.dataset.copy);
   const label = button.querySelector('span');
@@ -406,8 +588,16 @@ document.querySelectorAll('[data-copy]').forEach(button => {
 
 document.querySelectorAll('[data-open]').forEach(button => {
   button.onclick = () => {
-    if (button.dataset.open === 'export') showCode();
-    $(button.dataset.open).showModal();
+    const id = button.dataset.open;
+    renderSpell();
+    if (id === 'export') showCode(document.querySelector('[data-format][aria-pressed=true]'));
+    if (id === 'gallery') showGallery();
+    if (id === 'share') {
+      $('spell-url').value = spellLink(currentSpell());
+      $('share-status').textContent = '';
+    }
+    $(id).showModal();
+    if (id === 'simulation') runTask(document.querySelector('[data-task][aria-pressed=true]'));
   };
 });
 document.querySelectorAll('dialog').forEach(dialog => {

@@ -362,3 +362,89 @@ test('importing the package without a DOM does not throw', async () => {
   const lib = await import('../dist/index.js' as string);
   expect(typeof lib.create).toBe('function');
 });
+
+test('completed and still loaders sleep, redraw on changes and resume on reset', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const w = window as any;
+    let draws = 0;
+    const gl = WebGL2RenderingContext.prototype;
+    const draw = gl.drawArrays;
+    gl.drawArrays = function (...args) {
+      draws++;
+      return draw.apply(this, args);
+    };
+    w.drawCount = () => draws;
+    await w.mount({ indeterminate: true, size: 100, renderer: 'webgl' });
+  });
+  const count = () => page.evaluate(() => (window as any).drawCount());
+  const expectIdle = async () => {
+    const before = await count();
+    await page.waitForTimeout(150);
+    expect(await count()).toBe(before);
+  };
+  const loader = page.locator('magic-loading');
+  const pixels = () => loader.evaluate(async el => {
+    const { light, gauge } = await (window as any).read(el);
+    return { light, gauge };
+  });
+  await loader.evaluate((el: any) => el.complete());
+  expect((await pixels()).light).toBe(0);
+  await expectIdle();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await loader.evaluate((el: any) => { el.reset(); el.value = 0.5; });
+  expect((await pixels()).gauge).toBeCloseTo(0.5, 1);
+  await expectIdle();
+  await loader.evaluate((el: any) => { el.value = 0.75; });
+  expect((await pixels()).gauge).toBeCloseTo(0.75, 1);
+  await expectIdle();
+  const before = await count();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(count).toBeGreaterThan(before + 2);
+});
+
+for (const fallback of [false, true]) test(`completion ends busy state and reset restores it (fallback: ${fallback})`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  const result = await page.evaluate(async (fallback) => {
+    const w = window as any;
+    const attach = HTMLElement.prototype.attachInternals;
+    let internals!: ElementInternals;
+    HTMLElement.prototype.attachInternals = function () { return internals = attach.call(this); };
+    if (fallback) {
+      const get = HTMLCanvasElement.prototype.getContext as any;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: any[]) {
+        return type === 'webgl2' ? null : get.call(this, type, ...args);
+      } as any;
+    }
+    const el = w.MagicLoading.create(document.body, { text: 'Loading', renderer: 'webgl', indeterminate: true });
+    const state = () => [internals.ariaBusy, internals.ariaValueNow, el.shadowRoot.querySelector('.ml-placeholder')?.hidden ?? null];
+    const states = [state()];
+    el.addEventListener('complete', () => states.push(state()));
+    await el.complete();
+    el.reset();
+    states.push(state());
+    el.value = 0.3;
+    await el.complete();
+    el.value = 0.4;
+    states.push(state());
+    return states;
+  }, fallback);
+  const done = ['false', '1', fallback ? true : null];
+  expect(result).toEqual([['true', null, false], done, ['true', null, fallback ? false : null], done, ['true', '0.4', fallback ? false : null]]);
+});
+
+test('large explicit sizes fit a narrow container without distorting the circle', async ({ page }) => {
+  await open(page);
+  const dimensions = await page.evaluate(async () => {
+    const el = await (window as any).mount({ renderer: 'webgl', size: 648, value: 1 });
+    const canvas = el.shadowRoot.querySelector('canvas');
+    const box = document.querySelector<HTMLElement>('#box')!;
+    const read = () => [canvas.offsetWidth, canvas.offsetHeight, box.scrollWidth];
+    box.style.width = '320px';
+    const small = read();
+    box.style.width = '800px';
+    return [small, read()];
+  });
+  expect(dimensions).toEqual([[320, 320, 320], [648, 648, 800]]);
+});

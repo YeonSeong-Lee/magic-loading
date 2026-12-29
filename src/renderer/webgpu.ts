@@ -137,7 +137,6 @@ export class WebGPUBackend implements ShaderBackend {
     this.canvas.width = px;
     this.canvas.height = px;
     this.canvas.style.width = `${cssSize}px`;
-    this.canvas.style.height = `${cssSize}px`;
   }
 
   render(uniforms: UniformSnapshot): void {

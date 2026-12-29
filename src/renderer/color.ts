@@ -1,4 +1,16 @@
-import type { RGB } from '../core/types.js';
+import type { MagicCircleParams, RGB } from '../core/types.js';
+
+/** Keep the component and exported artwork on the same text-derived palette. */
+export function resolvePalette(
+  params: MagicCircleParams,
+  [primary = '', secondary = '', glow = '']: string[] = [],
+): [RGB, RGB, RGB] {
+  return [
+    parseCssColorToRgb(primary) ?? hslToRgb(params.primaryHue, 0.8, 0.65),
+    parseCssColorToRgb(secondary) ?? hslToRgb(params.secondaryHue, 0.7, 0.55),
+    parseCssColorToRgb(glow) ?? hslToRgb(params.primaryHue, 0.9, 0.7),
+  ];
+}
 
 /** Convert HSL (h in degrees, s/l in 0..1) to linear-ish 0..1 RGB. */
 export function hslToRgb(h: number, s: number, l: number): RGB {

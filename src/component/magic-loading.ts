@@ -3,14 +3,16 @@ import { hashToParams } from '../core/hash.js';
 import { ShaderAnimator } from '../core/shader-animator.js';
 import { WebGPUBackend } from '../renderer/webgpu.js';
 import { WebGLBackend } from '../renderer/webgl.js';
-import { hslToRgb, parseCssColorToRgb } from '../renderer/color.js';
+import { resolvePalette } from '../renderer/color.js';
 
 const STYLES = `
 :host {
   display: inline-block;
+  max-width: 100%;
   line-height: 0;
 }
 canvas { display: block; }
+canvas, .ml-placeholder { max-width: 100%; aspect-ratio: 1; }
 .ml-placeholder {
   border-radius: 50%;
   background: radial-gradient(circle, var(--ml-color-glow, #88aaff) 0%, transparent 70%);
@@ -169,12 +171,16 @@ export class MagicLoadingElement extends BaseElement {
   async complete(): Promise<void> {
     if (!this.animator) await this.mounting; // work finished before the GPU was ready
     if (this.animator) await this.animator.triggerBurst();
+    else if (this.placeholder) this.placeholder.hidden = true;
+    this.updateAria();
     this.dispatchEvent(new CustomEvent('complete', { bubbles: true, composed: true }));
   }
 
   /** Summon the circle again after `complete()`. */
   reset(): void {
     this.animator?.reset();
+    if (this.placeholder) this.placeholder.hidden = false;
+    this.updateAria();
   }
 
   // ---- Deprecated back-compat API ----
@@ -218,23 +224,23 @@ export class MagicLoadingElement extends BaseElement {
   }
 
   private applyMode(): void {
-    if (!this.animator) return;
+    if (!this.animator) {
+      if (this.placeholder && (this.isIndeterminate || this.valueAttr < this.maxValue)) {
+        this.placeholder.hidden = false;
+      }
+      return;
+    }
     if (this.isIndeterminate) this.animator.setIndeterminate(true);
     else this.animator.setValue(this.valueAttr, this.maxValue);
   }
 
   private resolveColors(params: MagicCircleParams): [RGB, RGB, RGB] {
     const cs = getComputedStyle(this);
-    const prim =
-      parseCssColorToRgb(cs.getPropertyValue('--ml-color-primary')) ||
-      hslToRgb(params.primaryHue, 0.8, 0.65);
-    const sec =
-      parseCssColorToRgb(cs.getPropertyValue('--ml-color-secondary')) ||
-      hslToRgb(params.secondaryHue, 0.7, 0.55);
-    const glow =
-      parseCssColorToRgb(cs.getPropertyValue('--ml-color-glow')) ||
-      hslToRgb(params.primaryHue, 0.9, 0.7);
-    return [prim, sec, glow];
+    return resolvePalette(params, [
+      cs.getPropertyValue('--ml-color-primary'),
+      cs.getPropertyValue('--ml-color-secondary'),
+      cs.getPropertyValue('--ml-color-glow'),
+    ]);
   }
 
   private refreshColors(): void {
@@ -256,7 +262,6 @@ export class MagicLoadingElement extends BaseElement {
     if (!this.placeholder) return;
     const s = `${this.sizeValue}px`;
     this.placeholder.style.width = s;
-    this.placeholder.style.height = s;
   }
   private hidePlaceholder(): void {
     this.placeholder?.remove();
@@ -267,6 +272,7 @@ export class MagicLoadingElement extends BaseElement {
     this.mountToken++;
     this.animator?.destroy();
     this.animator = null;
+    this.rendererKind = null;
     this.hidePlaceholder();
     this.shadow.querySelectorAll('canvas').forEach((c) => c.remove());
   }
@@ -323,7 +329,13 @@ export class MagicLoadingElement extends BaseElement {
     try {
       internals.role = 'progressbar';
       internals.ariaLabel = this.getAttribute('label') || this.text || 'Loading';
-      if (this.isIndeterminate) {
+      if (this.animator?.finished || this.placeholder?.hidden) {
+        internals.ariaValueMin = '0';
+        internals.ariaValueMax = String(this.maxValue);
+        internals.ariaValueNow = String(this.maxValue);
+        internals.ariaValueText = 'Complete';
+        internals.ariaBusy = 'false';
+      } else if (this.isIndeterminate) {
         internals.ariaValueNow = null;
         internals.ariaValueText = 'Loading';
         internals.ariaBusy = 'true';
