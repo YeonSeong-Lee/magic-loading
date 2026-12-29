@@ -135,6 +135,18 @@ test('jumping to the video bypasses the scroll cast', async ({ page }) => {
 
 test.describe('scrolling on touch screens', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('focusing an offscreen control keeps it in the editor', async ({ page }) => {
+    await openDemo(page);
+    const tilt = page.locator('#tilt-slider');
+    await tilt.focus();
+    await expect(tilt).toBeInViewport();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#circle')).toHaveAttribute('tilt', '1');
+    await page.getByRole('button', { name: 'Rendering settings' }).tap();
+    await expect(page.locator('#settings-dialog')).toBeVisible();
+    await expect(page.locator('#journey')).not.toHaveClass(/descending/);
+  });
+
   test('the controls stay usable before the descent and the landed ring supports tap and scroll', async ({ page }) => {
     await openDemo(page);
     const expectCasts = await trackCasts(page);
