@@ -295,16 +295,21 @@ function showCode() {
     markup;
   $('copy-btn').querySelector('span').textContent = 'Copy code';
 }
-$('copy-btn').onclick = async () => {
-  const label = $('copy-btn').querySelector('span');
-  try {
-    await navigator.clipboard.writeText($('snippet').textContent);
-    label.textContent = 'Copied!';
-  } catch {
-    window.getSelection().selectAllChildren($('snippet'));
-    label.textContent = 'Select and copy manually';
-  }
-};
+document.querySelectorAll('[data-copy]').forEach(button => {
+  const code = $(button.dataset.copy);
+  const label = button.querySelector('span');
+  button.onclick = async () => {
+    let message = 'Copied!';
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+    } catch {
+      window.getSelection().selectAllChildren(code);
+      message = 'Select and copy manually';
+    }
+    if (label) label.textContent = message;
+    else notify(message);
+  };
+});
 
 document.querySelectorAll('[data-open]').forEach(button => {
   button.onclick = () => {

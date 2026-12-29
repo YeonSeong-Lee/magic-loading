@@ -27,9 +27,6 @@ body {
   margin: 0;
   background: var(--ink);
   color: var(--text);
-  min-height: 100svh;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
   font: 550 14px/1.45 Manrope, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -76,6 +73,11 @@ svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+#demo {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
 header, footer { padding-inline: var(--gutter); justify-content: space-between; }
 header { height: clamp(74px, 11svh, 112px); }
 h1 { gap: 12px; font-size: 32px; }
@@ -89,8 +91,13 @@ nav button, nav a { font-weight: 600; }
   background: #ac8bfc10;
 }
 .outlined:hover { color: white; background: #ccb7ff21; border-color: var(--accent); }
-footer { height: clamp(60px, 8.5svh, 92px); color: #e4e1f2; font-size: 13px; }
-footer button { text-shadow: 0 1px 5px #03031c; }
+footer {
+  height: clamp(60px, 8.5svh, 92px);
+  color: #e4e1f2;
+  font-size: 13px;
+  text-shadow: 0 1px 5px #03031c;
+}
+footer a { position: absolute; left: 50%; translate: -50%; gap: 5px; }
 footer svg { width: 16px; }
 #status {
   width: 7px;
@@ -187,10 +194,10 @@ main {
   transform: rotate(45deg);
   margin: 0 5px;
 }
-body.focus { grid-template-rows: 1fr auto; }
+body.focus #demo { grid-template-rows: 1fr auto; }
 body.focus main { display: block; padding: 0; }
 body.focus .sky { width: min(86svh, 98vw); }
-body.focus :is(header, .panel, #hint) { display: none; }
+body.focus :is(header, .panel, #hint, footer a, #quick-start) { display: none; }
 body.focus .stage { position: static; padding: 0; }
 
 /* Translucent ink, with a fine light-catching edge. */
@@ -337,6 +344,65 @@ input[type=range]::-moz-range-thumb {
 #complete-btn svg { width: 22px; height: 22px; stroke-width: 1.45; }
 #complete-btn[aria-busy=true] { cursor: wait; }
 
+/* The guide starts after the full-height playground, outside its sticky preview. */
+#quick-start {
+  position: relative;
+  background: linear-gradient(160deg, #14132bfa, #0a091cfa 65%);
+  border-top: 1px solid var(--line);
+  padding: clamp(44px, 6vw, 90px) var(--gutter) 30px;
+}
+.manual { max-width: 1030px; margin: auto; }
+.manual h2 { font-size: clamp(38px, 5vw, 62px); }
+.manual .row { padding-bottom: clamp(24px, 3vw, 44px); }
+.lesson {
+  display: grid;
+  grid-template-columns: 2fr minmax(0, 3fr);
+  align-items: start;
+  gap: 7%;
+  padding: clamp(26px, 3vw, 40px) 0;
+  border-top: 1px solid var(--line);
+}
+.lesson h3 {
+  font: 600 clamp(27px, 2.6vw, 33px)/1.1 var(--serif);
+  letter-spacing: -.025em;
+  margin: 0;
+}
+.lesson p { margin-top: 12px; line-height: 1.75; color: var(--quiet); max-width: 50ch; }
+.lesson p code { color: #e1d4ff; }
+.sample { position: relative; }
+.sample + .sample { margin-top: 12px; }
+.sample pre {
+  margin: 0;
+  border: 1px solid var(--line);
+  background: #070617bd;
+  color: #eeeafa;
+  font-size: 14px;
+  padding: 19px 56px 19px 20px;
+}
+.sample .keyword { color: #ccaeff; }
+.sample .string { color: #93e7d0; }
+.sample .number { color: #ffdaa1; }
+.sample .comment { color: #a09bbd; }
+.sample button {
+  position: absolute;
+  right: 9px;
+  top: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  color: var(--quiet);
+}
+.sample button:hover { color: white; background-color: #c6afff1a; }
+.sample svg { width: 17px; }
+.manual .links {
+  gap: clamp(14px, 3vw, 32px);
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  color: var(--quiet);
+}
+.manual .links a:last-child { margin-left: auto; gap: 4px; }
+.manual .links svg { transform: rotate(180deg); width: 16px; }
+
 /* Guides and tools stay out of the way until requested. */
 dialog { width: min(450px, 92vw); padding: 32px; background: #131228; border-color: #74668f; }
 dialog::backdrop { background: #0202139c; backdrop-filter: blur(6px); }
@@ -451,6 +517,9 @@ pre {
   #hint { margin-top: 8px; font-size: 12px; }
   .panel { position: relative; margin: 0 auto; width: min(92%, 460px); gap: 17px; }
   footer { height: 72px; }
+  .lesson { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .sample pre { padding: 16px 44px 16px 14px; font-size: clamp(12px, 3.3vw, 13px); }
+  .sample button { top: 7px; right: 4px; }
   .colors button { width: 36px; }
   dialog { padding: 23px; }
   :is(#palette, #settings-dialog) { margin: auto auto 3svh; width: min(92%, 460px); }
@@ -460,6 +529,9 @@ pre {
   h2 { font-size: 32px; }
 }
 @media (max-width: 480px) {
+  .manual .links { font-size: 12px; }
+  footer button, footer a { gap: 5px; font-size: 12px; }
+  footer button:first-child svg { display: none; }
   nav { gap: 8px; }
   nav a { display: none; }
   .panel { padding: 18px 21px 22px; border-radius: 20px; }
@@ -467,6 +539,8 @@ pre {
   .styles label { font-size: 11.5px; }
 }
 @media (max-width: 365px) {
+  #focus span { position: absolute; clip-path: inset(50%); }
+  #focus { width: 40px; }
   h1 { font-size: 22px; }
   .panel { padding-inline: 16px; }
   nav .outlined svg { display: none; }

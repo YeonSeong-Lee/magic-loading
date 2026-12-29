@@ -43,8 +43,10 @@
     <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16q-2 0-2-2V4q0-2 2-2h10q2 0 2 2"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
   </svg>
 
+  <div id="demo">
   <header>
     <h1><img src="./assets/star.svg" width="44" height="44" alt="">Magic Loading</h1>
     <nav aria-label="Resources">
@@ -135,8 +137,82 @@
       <i id="status"></i><span id="backend-badge">Connecting</span>
       <svg><use href="#settings"/></svg>
     </button>
+    <a href="#quick-start">Quick start<svg><use href="#down"/></svg></a>
     <button id="focus"><svg><use href="#expand"/></svg><span>Focus mode</span></button>
   </footer>
+  </div>
+
+  <section id="quick-start" aria-labelledby="start-title">
+    <div class="manual">
+      <div class="row">
+        <h2 id="start-title">Quick start</h2>
+        <a class="outlined" href="https://github.com/YeonSeong-Lee/magic-loading" target="_blank" rel="noopener"><svg><use href="#github"/></svg>GitHub ↗</a>
+      </div>
+
+      <div class="lesson">
+        <div>
+          <h3>Install with npm</h3>
+          <p>Run this command in your project folder.</p>
+        </div>
+        <div class="sample">
+          <pre><code id="install">npm install @yeonseong/magic-loading</code></pre>
+          <button data-copy="install" aria-label="Copy npm command"><svg><use href="#copy"/></svg></button>
+        </div>
+      </div>
+
+      <div class="lesson">
+        <div>
+          <h3>Use the web component</h3>
+          <p>Import the package once in your app’s entry file. Then add the element to your HTML.</p>
+          <p>Change <code>text</code> to draw a different circle. Use <code>indeterminate</code> to loop while you wait.</p>
+        </div>
+        <div>
+          <div class="sample">
+            <pre><code id="register"><span class="keyword">import</span> <span class="string">'@yeonseong/magic-loading'</span>;</code></pre>
+            <button data-copy="register" aria-label="Copy JavaScript import"><svg><use href="#copy"/></svg></button>
+          </div>
+          <div class="sample">
+            <pre><code id="component">&lt;<span class="keyword">magic-loading</span>
+  text=<span class="string">"Stardust"</span>
+  size=<span class="string">"160"</span>
+  indeterminate
+&gt;&lt;/<span class="keyword">magic-loading</span>&gt;</code></pre>
+            <button data-copy="component" aria-label="Copy HTML example"><svg><use href="#copy"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="lesson">
+        <div>
+          <h3>Control it with JavaScript</h3>
+          <p>To create a loader without writing HTML, pass a container to <code>create()</code>. The loader takes a <code>value</code> between 0 and 1.</p>
+          <p>Try <code>update(100)</code> to play the completion burst. Call <code>loader.reset()</code> to show the circle again.</p>
+        </div>
+        <div class="sample">
+          <pre><code id="programmatic"><span class="keyword">import</span> { create } <span class="keyword">from</span> <span class="string">'@yeonseong/magic-loading'</span>;
+
+<span class="keyword">const</span> loader = create(document.body, {
+  text: <span class="string">'Stardust'</span>,
+  size: <span class="number">160</span>,
+  value: <span class="number">0</span>,
+});
+
+<span class="keyword">function</span> update(percent) {
+  loader.value = percent / <span class="number">100</span>;
+  <span class="keyword">if</span> (percent === <span class="number">100</span>) loader.complete();
+}
+
+update(<span class="number">65</span>); <span class="comment">// 65% loaded</span></code></pre>
+          <button data-copy="programmatic" aria-label="Copy JavaScript example"><svg><use href="#copy"/></svg></button>
+        </div>
+      </div>
+      <div class="links">
+        <a href="https://www.npmjs.com/package/@yeonseong/magic-loading" target="_blank" rel="noopener">npm ↗</a>
+        <a href="https://github.com/YeonSeong-Lee/magic-loading#usage" target="_blank" rel="noopener">API reference ↗</a>
+        <a href="#demo">Back to demo <svg><use href="#down"/></svg></a>
+      </div>
+    </div>
+  </section>
   <div role="status" id="notice"></div>
 
   <dialog id="guide" aria-labelledby="guide-title">
@@ -161,7 +237,7 @@
     <h2 id="export-title">Get code</h2>
     <p>Paste this into an HTML page to recreate your loader.</p>
     <pre><code id="snippet"></code></pre>
-    <button class="primary" id="copy-btn"><svg><use href="#copy"/></svg><span>Copy code</span></button>
+    <button class="primary" id="copy-btn" data-copy="snippet"><svg><use href="#copy"/></svg><span>Copy code</span></button>
     <div class="links">
       <a href="https://www.npmjs.com/package/@yeonseong/magic-loading" target="_blank" rel="noopener">npm ↗</a>
       <a href="https://github.com/YeonSeong-Lee/magic-loading#quick-start" target="_blank" rel="noopener">Setup guide ↗</a>

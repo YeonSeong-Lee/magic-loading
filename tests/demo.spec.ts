@@ -66,8 +66,40 @@ test('dragging changes tilt without firing a spell, click and Enter cast again',
   await expect(cast).not.toHaveAttribute('aria-busy');
   await page.getByText('Focus mode').click();
   await expect(page.locator('#editor')).toBeHidden();
+  await expect(page.locator('#quick-start')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('#editor')).toBeVisible();
+});
+
+test('quick start copies runnable examples using the package entry point', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Quick start' }).click();
+  const guide = page.locator('#quick-start');
+  await expect(guide.getByRole('link', { name: /GitHub/ })).toHaveAttribute(
+    'href', 'https://github.com/YeonSeong-Lee/magic-loading',
+  );
+  async function copy(id: string) {
+    const code = await guide.locator('#' + id).innerText();
+    await guide.locator(`[data-copy="${id}"]`).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+    return code;
+  }
+  expect(await copy('install')).toBe('npm install @yeonseong/magic-loading');
+  const register = await copy('register');
+  const html = await copy('component');
+  const js = await copy('programmatic');
+  // Resolve the npm import to the local build, without contacting a CDN in CI.
+  await page.route('http://localhost/example.html', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<script type="importmap">{"imports":{"@yeonseong/magic-loading":"/dist/index.js"}}</script>
+           <body>${html}<script type="module">${register}</script><script type="module">${js}</script>`,
+  }));
+  await page.goto('http://localhost/example.html');
+  const loaders = page.locator('magic-loading');
+  await expect(loaders).toHaveCount(2);
+  await expect(loaders.first()).toHaveJSProperty('indeterminate', true);
+  await expect(loaders.last()).toHaveJSProperty('value', 0.65);
 });
 
 test.describe('small touch screens', () => {
@@ -85,6 +117,11 @@ test.describe('small touch screens', () => {
     await expect(page.locator('#circle')).toHaveCSS('--ml-color-primary', '#25a9ac');
     await page.locator('#complete-btn').tap();
     await expect(page.locator('#circle')).toBeInViewport({ ratio: 0.95 });
+    await page.getByRole('link', { name: 'Quick start' }).tap();
+    await expect(page.locator('#install')).toBeInViewport();
+    await expect(page.locator('#circle')).not.toBeInViewport();
+    await page.getByRole('link', { name: 'Back to demo' }).tap();
+    await expect(page.locator('#circle')).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   });
 });

@@ -32,9 +32,15 @@ jobs:
       - name: Prepare pages
         run: |
           mkdir -p _site
-          # Pages places dist next to the demo, including under /magic-loading/.
-          sed 's|\.\./dist/index.js|./dist/index.js|' demo/index.html > _site/index.html
           cp -r demo/assets _site/assets
+          # The Worker serves the editor assets with a longer cache lifetime than the HTML.
+          hash=$(cat demo/assets/spellbook.css demo/assets/spellbook.js | sha256sum | cut -c1-12)
+          for ext in css js; do
+            cp "demo/assets/spellbook.$ext" "_site/assets/spellbook.$hash.$ext"
+          done
+          # Pages places dist next to the demo, including under /magic-loading/.
+          sed -e 's|\.\./dist/index.js|./dist/index.js|' \
+              -e "s|assets/spellbook[.]|assets/spellbook.$hash.|g" demo/index.html > _site/index.html
           cp -r dist _site/dist
 
       - uses: actions/configure-pages@v5
