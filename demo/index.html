@@ -1,430 +1,193 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>magic-loading Demo</title>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: #07071a;
-      color: #e0e0e0;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      padding: 2rem;
-    }
-    h1 { text-align: center; color: #9aa0ff; margin-bottom: 0.25rem; }
-    h2 { color: #7878cc; margin-top: 2rem; }
-    h3 { color: #6868bb; margin-top: 1.5rem; font-size: 1rem; }
-    .subtitle { text-align: center; color: #888; margin: 0 0 0.5rem; }
-    .links { text-align: center; margin-bottom: 2rem; }
-    .links a { color: #7878cc; text-decoration: none; margin: 0 0.5rem; }
-    .links a:hover { text-decoration: underline; }
-
-    .demo-section {
-      max-width: 900px;
-      margin: 0 auto 2rem;
-      padding: 1.5rem;
-      background: #11112a;
-      border-radius: 12px;
-      border: 1px solid #2a2a4a;
-    }
-    .desc { color: #888; font-size: 0.85rem; margin: 0.25rem 0 1rem; }
-
-    .gallery { display: flex; flex-wrap: wrap; gap: 1.5rem; justify-content: center; }
-    .gallery-item { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
-    .gallery-item span { font-size: 0.85rem; color: #888; }
-
-    .controls { display: flex; flex-direction: column; gap: 1rem; align-items: center; }
-    .controls label { display: flex; align-items: center; gap: 0.75rem; width: 100%; max-width: 500px; }
-    .controls label span { min-width: 80px; }
-    .controls input[type="range"] { flex: 1; }
-    .controls input[type="text"] {
-      flex: 1; padding: 0.4rem 0.6rem; background: #1a1a3a;
-      border: 1px solid #3a3a5a; border-radius: 6px; color: #e0e0e0; font-size: 1rem;
-    }
-    .controls button, .seg button {
-      padding: 0.5rem 1.25rem; background: #4040aa; color: white;
-      border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem;
-    }
-    .controls button:hover, .seg button:hover { background: #5050cc; }
-    .seg button.active { background: #7a5cff; }
-
-    .interactive-preview { display: flex; justify-content: center; margin: 1rem 0; }
-    .video {
-      display: block; position: relative; width: 100%; aspect-ratio: 16 / 9; padding: 0;
-      border: 0; border-radius: 8px; overflow: hidden; background: #000; cursor: pointer;
-    }
-    .video img, .video iframe { display: block; width: 100%; height: 100%; border: 0; object-fit: cover; }
-    .video:focus-visible { outline: 3px solid #9aa0ff; outline-offset: 3px; }
-    .badge {
-      display: inline-block; font-size: 0.75rem; letter-spacing: 0.05em;
-      padding: 0.2rem 0.6rem; border-radius: 999px; background: #1f1f44;
-      border: 1px solid #3a3a6a; color: #9ad; text-transform: uppercase;
-    }
-
-    pre {
-      background: #1a1a3a; border: 1px solid #2a2a4a; border-radius: 8px;
-      padding: 1rem; overflow-x: auto; font-size: 0.85rem; color: #c8c8e8;
-      line-height: 1.5; margin: 0.75rem 0;
-    }
-    code { font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace; }
-    p code, li code, td code {
-      background: #1a1a3a; padding: 0.15rem 0.4rem; border-radius: 4px;
-      font-size: 0.85em; color: #b0b0e0;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th { text-align: left; }
-    th, td { padding: 0.5rem; border-bottom: 1px solid #1a1a3a; }
-
-    .color-pickers { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 0.5rem; }
-    .color-pickers label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: #aaa; }
-    .color-pickers input[type="color"] {
-      width: 32px; height: 28px; border: 1px solid #3a3a5a; border-radius: 4px; background: none; cursor: pointer;
-    }
-    .custom-colors {
-      --ml-color-primary: #ff6b6b;
-      --ml-color-secondary: #ffd93d;
-      --ml-color-glow: #ff6b6b;
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080819">
+  <meta name="description" content="Type a spell, shape its magic circle, and try a loading animation in WebGPU or WebGL. Copy your creation as a web component.">
+  <title>Magic Loading — Interactive spellbook</title>
+  <link rel="canonical" href="https://magic-loading.yeonseong.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://magic-loading.yeonseong.dev/">
+  <meta property="og:title" content="Magic Loading — Interactive spellbook">
+  <meta property="og:description" content="Type a spell, shape its magic circle, and try a loading animation in WebGPU or WebGL. Copy your creation as a web component.">
+  <meta property="og:image" content="https://magic-loading.yeonseong.dev/assets/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Magic Loading — Turn text into magic circles. A golden star glows inside a ring of violet runes above the mountains.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://magic-loading.yeonseong.dev/assets/og-image.png">
+  <meta name="twitter:image:alt" content="Magic Loading — Turn text into magic circles. A golden star glows inside a ring of violet runes above the mountains.">
+  <link rel="icon" href="./assets/star.svg">
+  <link rel="preload" href="./assets/cormorant-garamond.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/night.webp" as="image">
+  <link rel="stylesheet" href="./assets/spellbook.css">
 </head>
 <body>
-  <h1>magic-loading</h1>
-  <p class="subtitle">Text → flashy WebGPU / WebGL magic circle loader</p>
-  <div class="links">
-    <a href="https://www.npmjs.com/package/@yeonseong/magic-loading">npm</a>
-    <a href="https://github.com/YeonSeong-Lee/magic-loading">GitHub</a>
-    <a href="https://youtu.be/gZOFd_hRHfE">Video</a>
-  </div>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5Q16 3 12 6v14"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.63 22.41c.58.11.79-.25.79-.55v-2.15c-3.2.69-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.77 1.18 1.77 1.18 1.03 1.76 2.7 1.25 3.36.95.1-.74.4-1.25.73-1.54-2.56-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.73.81 1.17 1.83 1.17 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.16c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .8Z"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8.25 8.25 0 1 1 2 8M4 4v6h6"/></symbol>
+    <symbol id="dice" viewBox="0 0 24 24"><g transform="rotate(12 12 12)"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3.1" d="M8 8h0m8 0h0m-4 4h0m-4 4h0m8 0h0"/></g></symbol>
+    <symbol id="stars" viewBox="0 0 24 24"><path d="M10 3c1 7.8 1.8 9 8 10-6.2 1-7 2.2-8 10-1-7.8-1.8-9-8-10 6.2-1 7-2.2 8-10ZM19 1v7m-3.5-3.5h7M4 2v4M2 4h4"/></symbol>
+    <symbol id="summon" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14.6"/><path d="m18 3.5 8.55 26.3L4.2 13.55h27.6L9.45 29.8Z"/></symbol>
+    <symbol id="alchemy" viewBox="0 0 36 36"><path d="M18 1.8 34.2 18 18 34.2 1.8 18ZM6.6 6.6h22.8v22.8H6.6Z"/><circle cx="18" cy="18" r="6"/><circle cx="18" cy="18" r="1" fill="currentColor"/></symbol>
+    <symbol id="seal" viewBox="0 0 36 36"><path d="M15 3a14.8 14.8 0 1 0 17 19A13.3 13.3 0 0 1 15 3Z"/><path d="M24 3q.6 9 7 10-6.4 1-7 10-.6-9-7-10 6.4-1 7-10Z"/></symbol>
+    <symbol id="auto" viewBox="0 0 36 36"><ellipse cx="18" cy="18" rx="17" ry="7" transform="rotate(-38 18 18)"/><ellipse cx="18" cy="18" rx="17" ry="7" transform="rotate(38 18 18)"/><circle cx="18" cy="18" r="2" fill="currentColor"/></symbol>
+    <symbol id="loop" viewBox="0 0 24 24"><path d="M12 12c-3-4.5-4.6-5.4-6.3-5.4-6 0-6 10.8 0 10.8 1.7 0 3.3-.9 6.3-5.4s4.6-5.4 6.3-5.4c6 0 6 10.8 0 10.8-1.7 0-3.3-.9-6.3-5.4Z"/></symbol>
+    <symbol id="settings" viewBox="0 0 24 24"><path d="M3 7h11m5 0h2M3 17h3m5 0h10"/><circle cx="16.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="collapse" viewBox="0 0 24 24"><path d="M9 3v6H3m12-6v6h6m-6 12v-6h6M9 21v-6H3"/></symbol>
+    <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16q-2 0-2-2V4q0-2 2-2h10q2 0 2 2"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  </svg>
 
-  <!-- Game Effects / Interactive -->
-  <div class="demo-section">
-    <h2>Game Effects (Interactive)</h2>
-    <p class="desc">
-      Rendered on the GPU: a central <strong>pentagram/star</strong>, two dense <strong>rune bands</strong>,
-      an inner <strong>sawtooth ring</strong>, <strong>neon</strong> strokes, rising <strong>motes</strong> of light,
-      and a <strong>shockwave burst</strong> on completion.
-      Drag <strong>Value</strong>: the circle is inscribed as progress rises, and the outer rim is the gauge. Raise <strong>Tilt</strong> and cast to call down a pillar of light.
-      Active backend: <span class="badge" id="backend-badge">…</span>
-    </p>
-    <div class="interactive-preview" id="interactive-preview"></div>
-    <div class="controls">
-      <label>
-        <span>Text</span>
-        <input type="text" id="text-input" value="Summoning..." />
-      </label>
-      <label>
-        <span>Value</span>
-        <input type="range" id="progress-slider" min="0" max="100" value="50" />
-        <span id="progress-value" style="min-width:40px;text-align:right;">50%</span>
-      </label>
-      <label>
-        <span>Size</span>
-        <input type="range" id="size-slider" min="60" max="320" value="200" />
-        <span id="size-value" style="min-width:40px;text-align:right;">200</span>
-      </label>
-      <label>
-        <span>Tilt</span>
-        <input type="range" id="tilt-slider" min="0" max="70" value="0" />
-        <span id="tilt-value" style="min-width:40px;text-align:right;">0°</span>
-      </label>
-      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; justify-content:center;">
-        <button id="indeterminate-btn">Toggle indeterminate</button>
-        <button id="complete-btn">Cast / Complete (burst)</button>
+  <header>
+    <h1><img src="./assets/star.svg" width="44" height="44" alt="">Magic Loading</h1>
+    <nav aria-label="Resources">
+      <button data-open="guide" aria-label="Guide"><svg><use href="#book"/></svg><span>Guide</span></button>
+      <a href="https://github.com/YeonSeong-Lee/magic-loading" aria-label="GitHub" target="_blank" rel="noopener"><svg><use href="#github"/></svg><span>GitHub</span></a>
+      <button class="outlined" data-open="export"><svg><use href="#code"/></svg>Get code</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="stage" aria-label="Live preview">
+      <div class="sky">
+        <div class="dial" id="interactive-preview">
+          <svg class="compass" viewBox="-300 -300 600 600" aria-hidden="true">
+            <defs>
+              <g id="needle">
+                <path d="M0-299V-252M-23-272H23" opacity=".65"/>
+                <path d="M0-294 6-272 0-254-6-272Z" fill="var(--ink)"/>
+                <path d="M0-287Q1-272 11-272Q1-272 0-257Q-1-272-11-272Q-1-272 0-287Z" fill="currentColor" stroke="none"/>
+                <circle cy="-272" r="11" opacity=".55"/>
+              </g>
+              <g id="quarter">
+                <path d="M0-272A272 272 0 0 1 272 0M98-260A278 278 0 0 1 260-98" opacity=".52"/>
+                <path d="M0-264A264 264 0 0 1 264 0" stroke-dasharray="1 6" opacity=".6" stroke-width="2"/>
+                <path transform="rotate(45)" d="m0-280 4 8-4 8-4-8Z" fill="currentColor"/>
+                <use href="#needle"/>
+              </g>
+            </defs>
+            <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+            <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+          </svg>
+          <magic-loading id="circle" label="Magic circle" text="Stardust" variant="summon" value="1"></magic-loading>
+          <button id="surface" aria-label="Cast spell" aria-describedby="hint"></button>
+        </div>
       </div>
-      <div class="seg" id="variant-seg" style="display:flex; gap:0.5rem;">
-        <span style="align-self:center; color:#888; font-size:0.85rem;">Variant</span>
-        <button data-v="auto" class="active">Auto</button>
-        <button data-v="summon">Summon</button>
-        <button data-v="alchemy">Alchemy</button>
-        <button data-v="seal">Seal</button>
+      <p id="hint"><svg><use href="#mouse"/></svg>Drag to tilt <i></i> <span>Click</span> to cast</p>
+    </section>
+
+    <form class="panel" id="editor" aria-labelledby="editor-title">
+      <div class="row">
+        <h2 id="editor-title">Spellbook</h2>
+        <button type="reset" class="muted"><svg><use href="#reset"/></svg>Reset</button>
       </div>
-      <div class="seg" id="renderer-seg" style="display:flex; gap:0.5rem;">
-        <span style="align-self:center; color:#888; font-size:0.85rem;">Renderer</span>
-        <button data-r="auto" class="active">Auto</button>
-        <button data-r="webgpu">WebGPU</button>
-        <button data-r="webgl">WebGL</button>
+      <div>
+        <label for="text-input">Spell text</label>
+        <div class="input">
+          <input type="text" id="text-input" autocomplete="off" spellcheck="false" maxlength="80" value="Stardust" placeholder="Type a word or phrase">
+          <button type="button" id="random" aria-label="Random spell" title="Random spell"><svg><use href="#dice"/></svg></button>
+        </div>
       </div>
-      <p class="desc" style="text-align:center;">
-        Animations honor <code>prefers-reduced-motion</code>: enable “Reduce motion” in your OS to see the calm, static fallback.
-      </p>
+      <fieldset>
+        <legend>Circle style</legend>
+        <div class="styles">
+          <label><input type="radio" name="variant" value="summon" checked><svg><use href="#summon"/></svg>Summon</label>
+          <label><input type="radio" name="variant" value="alchemy"><svg><use href="#alchemy"/></svg>Alchemy</label>
+          <label><input type="radio" name="variant" value="seal"><svg><use href="#seal"/></svg>Seal</label>
+          <label><input type="radio" name="variant" value="auto"><svg><use href="#auto"/></svg>Auto</label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Color</legend>
+        <div class="colors" id="colors">
+          <button type="button" data-open="palette" title="Custom colors" aria-label="Custom colors"><svg><use href="#settings"/></svg></button>
+        </div>
+      </fieldset>
+      <div class="divider" aria-hidden="true"><i></i></div>
+      <div class="range">
+        <div class="row">
+          <label for="progress-slider">Progress</label>
+          <output for="progress-slider" id="progress-value">100%</output>
+          <button id="loop-btn" type="button" aria-label="Loop animation" title="Loop animation" aria-pressed="false"><svg><use href="#loop"/></svg></button>
+        </div>
+        <input type="range" id="progress-slider" min="0" max="100" value="100">
+      </div>
+      <div class="range">
+        <div class="row">
+          <label for="tilt-slider">Tilt</label>
+          <output for="tilt-slider" id="tilt-value">0°</output>
+        </div>
+        <input type="range" id="tilt-slider" min="0" max="70" value="0">
+      </div>
+      <button id="complete-btn" class="primary"><svg><use href="#stars"/></svg><span>Cast spell</span></button>
+    </form>
+  </main>
+
+  <footer>
+    <button data-open="settings-dialog" aria-label="Rendering settings">
+      <i id="status"></i><span id="backend-badge">Connecting</span>
+      <svg><use href="#settings"/></svg>
+    </button>
+    <button id="focus"><svg><use href="#expand"/></svg><span>Focus mode</span></button>
+  </footer>
+  <div role="status" id="notice"></div>
+
+  <dialog id="guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">Field guide</h2>
+    <p>Every word draws a different magic circle. Try your name, roll the dice, or pick a spell below.</p>
+    <div class="examples">
+      <button data-spell="Stardust"><svg><use href="#summon"/></svg>Stardust</button>
+      <button data-spell="Solar Flare"><svg><use href="#alchemy"/></svg>Solar Flare</button>
+      <button data-spell="Moonrise"><svg><use href="#seal"/></svg>Moonrise</button>
     </div>
-  </div>
-
-  <!-- Video: a plain link until clicked, so nothing loads from YouTube up front -->
-  <div class="demo-section">
-    <h2>Video</h2>
-    <p class="desc">An ordinary loading window turns into a magic circle. 32 seconds, sound on. Contains flashing lights.</p>
-    <a class="video" id="video" href="https://youtu.be/gZOFd_hRHfE">
-      <img src="https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/docs/screenshots/video.jpg" alt="Play the magic-loading video" width="1280" height="720" loading="lazy" />
-    </a>
-  </div>
-  <script>
-    document.getElementById('video').addEventListener('click', (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey) return; // let "open in new tab" work
-      e.preventDefault();
-      const player = document.createElement('iframe');
-      player.src = 'https://www.youtube-nocookie.com/embed/gZOFd_hRHfE?autoplay=1';
-      player.title = 'magic-loading video';
-      player.allow = 'autoplay; encrypted-media; picture-in-picture';
-      player.referrerPolicy = 'strict-origin-when-cross-origin';
-      player.allowFullscreen = true;
-      const box = document.createElement('div');
-      box.className = 'video';
-      box.append(player);
-      e.currentTarget.replaceWith(box);
-      player.focus();
-    });
-  </script>
-
-  <!-- Deterministic Gallery -->
-  <div class="demo-section">
-    <h2>Deterministic Generation</h2>
-    <p class="desc">Same text always produces the same magic circle. Different text = different circle.</p>
-    <div class="gallery" id="gallery"></div>
-  </div>
-
-  <!-- Variants -->
-  <div class="demo-section">
-    <h2>Variants</h2>
-    <p class="desc">Set <code>variant</code> to choose a style. Each text still gets its own figure, colors and runes within it. Left out, the text picks the style too.</p>
-    <div class="gallery" id="variant-gallery"></div>
-  </div>
-
-  <!-- Indeterminate Demo -->
-  <div class="demo-section">
-    <h2>Indeterminate Mode</h2>
-    <p class="desc">Add the <code>indeterminate</code> attribute (or omit <code>value</code>) for a looping pulse when total progress is unknown.</p>
-    <div class="gallery" id="indeterminate-gallery"></div>
-  </div>
-
-  <!-- CSS Override Demo -->
-  <div class="demo-section">
-    <h2>CSS Custom Property Override</h2>
-    <p class="desc">By default, colors are derived from the text hash. Override with CSS custom properties for brand-consistent colors — they drive the shader live.</p>
-    <pre><code>magic-loading {
-  --ml-color-primary: #ff6b6b;
-  --ml-color-secondary: #ffd93d;
-  --ml-color-glow: #ff6b6b;
-}</code></pre>
-    <div class="gallery">
-      <div class="gallery-item custom-colors">
-        <magic-loading text="custom colors" size="160" value="0.7"></magic-loading>
-        <span>Red / Gold</span>
-      </div>
-      <div class="gallery-item" id="live-color-demo"></div>
+    <h3>Draw the circle</h3>
+    <p>Slide Progress from left to right to light up the runes. Use ∞ to keep the circle pulsing when the loading time is unknown.</p>
+    <h3>Cast a spell</h3>
+    <p>Drag up or down to tilt the circle, then tap it or press Enter in the text field. A tilted circle casts a column of light.</p>
+    <p>Spells flash when cast. Turn on reduced motion in your system settings to skip the flashes.</p>
+    <div class="links">
+      <a href="https://youtu.be/gZOFd_hRHfE" target="_blank" rel="noopener">Watch video ↗</a>
+      <a href="https://github.com/YeonSeong-Lee/magic-loading#usage" target="_blank" rel="noopener">API reference ↗</a>
     </div>
-    <div class="color-pickers">
-      <label>Primary <input type="color" id="pick-primary" value="#00ffcc" /></label>
-      <label>Secondary <input type="color" id="pick-secondary" value="#8800ff" /></label>
-      <label>Glow <input type="color" id="pick-glow" value="#00ffcc" /></label>
+  </dialog>
+  <dialog id="export" aria-labelledby="export-title">
+    <h2 id="export-title">Get code</h2>
+    <p>Paste this into an HTML page to recreate your loader.</p>
+    <pre><code id="snippet"></code></pre>
+    <button class="primary" id="copy-btn"><svg><use href="#copy"/></svg><span>Copy code</span></button>
+    <div class="links">
+      <a href="https://www.npmjs.com/package/@yeonseong/magic-loading" target="_blank" rel="noopener">npm ↗</a>
+      <a href="https://github.com/YeonSeong-Lee/magic-loading#quick-start" target="_blank" rel="noopener">Setup guide ↗</a>
     </div>
-  </div>
-
-  <!-- Setup Guide -->
-  <div class="demo-section">
-    <h2>Setup</h2>
-
-    <h3>Install</h3>
-    <pre><code>npm install @yeonseong/magic-loading</code></pre>
-
-    <h3>Web Component</h3>
-    <pre><code>&lt;script type="module"&gt;
-  import '@yeonseong/magic-loading';
-&lt;/script&gt;
-
-&lt;!-- Determinate: value 0..max (max defaults to 1) --&gt;
-&lt;magic-loading text="Uploading..." value="0.5" size="160"&gt;&lt;/magic-loading&gt;
-
-&lt;!-- Indeterminate spinner --&gt;
-&lt;magic-loading text="Loading..." indeterminate size="160"&gt;&lt;/magic-loading&gt;</code></pre>
-
-    <h3>Programmatic API</h3>
-    <p class="desc">The element <em>is</em> the instance — use standard DOM properties &amp; events.</p>
-    <pre><code>import { create } from '@yeonseong/magic-loading';
-
-const el = create(document.getElementById('container'), {
-  text: 'Loading...', size: 160, value: 0,
-});
-
-el.value = 0.5;            // update progress (reflects to attribute)
-el.indeterminate = true;   // spinner mode
-el.text = 'Almost done';   // regenerate the circle
-
-el.addEventListener('complete', () => console.log('done!'));
-await el.complete();        // play burst, then fire `complete`
-
-el.remove();                // teardown</code></pre>
-
-    <h3>CDN (no build step)</h3>
-    <pre><code>&lt;script src="https://unpkg.com/@yeonseong/magic-loading/dist/index.global.js"&gt;&lt;/script&gt;
-&lt;script&gt;
-  const el = MagicLoading.create(
-    document.getElementById('loader'),
-    { text: 'Hello', size: 160 }
-  );
-&lt;/script&gt;</code></pre>
-  </div>
-
-  <!-- Attributes Reference -->
-  <div class="demo-section">
-    <h2>Attributes &amp; Properties</h2>
-    <p class="desc">All attributes reflect to JS properties (e.g. <code>el.value = 0.6</code>).</p>
-    <table>
-      <thead>
-        <tr style="border-bottom:1px solid #2a2a4a;">
-          <th>Attribute</th><th>Type</th><th>Default</th><th>Description</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr><td><code>text</code></td><td>string</td><td>—</td><td>Text hashed into a unique magic circle (required)</td></tr>
-        <tr><td><code>variant</code></td><td>auto·summon·alchemy·seal</td><td>auto</td><td>Style of circle (auto lets the text decide)</td></tr>
-        <tr><td><code>tilt</code></td><td>number</td><td>0</td><td>Lay the circle on the ground, 0–70 degrees; completing it raises a pillar of light</td></tr>
-        <tr><td><code>value</code></td><td>number</td><td>0</td><td>Progress, 0..<code>max</code> (aligns with native <code>&lt;progress&gt;</code>)</td></tr>
-        <tr><td><code>max</code></td><td>number</td><td>1</td><td>Progress upper bound</td></tr>
-        <tr><td><code>indeterminate</code></td><td>boolean</td><td>false</td><td>Spinner mode (also implied when <code>value</code> is omitted)</td></tr>
-        <tr><td><code>size</code></td><td>number</td><td>120</td><td>Width &amp; height in pixels</td></tr>
-        <tr><td><code>label</code></td><td>string</td><td><code>text</code></td><td>Accessible name (exposed via ARIA <code>progressbar</code>)</td></tr>
-        <tr><td><code>renderer</code></td><td>auto·webgpu·webgl</td><td>auto</td><td>Force a backend (auto picks WebGPU, falls back to WebGL)</td></tr>
-      </tbody>
-    </table>
-    <h3>Events</h3>
-    <p class="desc"><code>ready</code> — fires when a GPU backend mounts (<code>detail.renderer</code>). <code>complete</code> — fires after the burst; the circle then stays gone until progress restarts or <code>el.reset()</code>.</p>
-    <h3 style="color:#a86;">Deprecated (still works)</h3>
-    <p class="desc"><code>progress</code> attribute, and <code>setProgress()</code>/<code>setText()</code>/<code>destroy()</code> methods — prefer <code>value</code>/<code>indeterminate</code>, <code>el.text</code>, <code>el.remove()</code>.</p>
-  </div>
-
+  </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <h2 id="settings-title">Rendering</h2>
+    <label for="renderer">Renderer</label>
+    <select id="renderer"><option value="auto">Auto</option><option value="webgpu">WebGPU</option><option value="webgl">WebGL</option></select>
+    <p id="renderer-info" role="status"></p>
+    <div class="range">
+      <div class="row"><label for="size-slider">Size</label><output id="size-value" for="size-slider"></output></div>
+      <input type="range" id="size-slider" min="60">
+    </div>
+    <button class="outlined" id="fit">Fit to screen</button>
+  </dialog>
+  <dialog id="palette" aria-labelledby="palette-title">
+    <h2 id="palette-title">Custom colors</h2>
+    <label class="row">Runes<input type="color" id="pick-primary"></label>
+    <label class="row">Symbol<input type="color" id="pick-secondary"></label>
+    <label class="row">Glow<input type="color" id="pick-glow"></label>
+    <button class="outlined" id="derived">Use colors from text</button>
+  </dialog>
   <script type="module">
-    import { create } from '../dist/index.js';
-
-    // ---- Interactive / game effects ----
-    const preview = document.getElementById('interactive-preview');
-    const badge = document.getElementById('backend-badge');
-    let currentSize = 200;
-    let rendererPref = 'auto';
-    let variantPref = 'auto';
-    let el;
-
-    function bindReady(node) {
-      node.addEventListener('ready', (e) => { badge.textContent = e.detail.renderer; });
-      badge.textContent = '…';
-    }
-
-    function recreate() {
-      if (el) el.remove();
-      preview.innerHTML = '';
-      const value = Number(document.getElementById('progress-slider').value) / 100;
-      el = create(preview, {
-        text: document.getElementById('text-input').value || ' ',
-        size: currentSize,
-        value,
-        renderer: rendererPref,
-        variant: variantPref,
-        tilt: Number(document.getElementById('tilt-slider').value),
-      });
-      bindReady(el);
-    }
-    recreate();
-
-    document.getElementById('text-input').addEventListener('input', recreate);
-
-    document.getElementById('progress-slider').addEventListener('input', (e) => {
-      document.getElementById('progress-value').textContent = `${e.target.value}%`;
-      el.value = Number(e.target.value) / 100;
-    });
-
-    document.getElementById('size-slider').addEventListener('input', (e) => {
-      currentSize = Number(e.target.value);
-      document.getElementById('size-value').textContent = String(currentSize);
-      el.size = currentSize;
-    });
-
-    document.getElementById('tilt-slider').addEventListener('input', (e) => {
-      document.getElementById('tilt-value').textContent = `${e.target.value}°`;
-      el.tilt = Number(e.target.value);
-    });
-
-    document.getElementById('indeterminate-btn').addEventListener('click', () => {
-      el.indeterminate = !el.indeterminate;
-    });
-
-    document.getElementById('complete-btn').addEventListener('click', async (e) => {
-      e.target.disabled = true;
-      await el.complete();
-      setTimeout(() => {
-        el.reset(); // summon it again for the next cast
-        e.target.disabled = false;
-      }, 600);
-    });
-
-    function bindSegment(id, onPick) {
-      const buttons = document.querySelectorAll(`#${id} button`);
-      buttons.forEach((b) => {
-        b.addEventListener('click', () => {
-          buttons.forEach((x) => x.classList.remove('active'));
-          b.classList.add('active');
-          onPick(b.dataset);
-          recreate();
-        });
-      });
-    }
-    bindSegment('variant-seg', (d) => { variantPref = d.v; });
-    bindSegment('renderer-seg', (d) => { rendererPref = d.r; });
-
-    // ---- Deterministic gallery ----
-    const gallery = document.getElementById('gallery');
-    ['Hello World', 'Loading...', 'Fetching data', 'Processing', '마법진', 'Abracadabra'].forEach((text) => {
-      const item = document.createElement('div');
-      item.className = 'gallery-item';
-      const container = document.createElement('div');
-      const label = document.createElement('span');
-      label.textContent = `"${text}"`;
-      item.append(container, label);
-      gallery.appendChild(item);
-      create(container, { text, size: 130, value: 0.6 });
-    });
-
-    // ---- Variant gallery ----
-    const variantGallery = document.getElementById('variant-gallery');
-    ['summon', 'alchemy', 'seal'].forEach((variant) => {
-      const item = document.createElement('div');
-      item.className = 'gallery-item';
-      const container = document.createElement('div');
-      const label = document.createElement('span');
-      label.textContent = variant;
-      item.append(container, label);
-      variantGallery.appendChild(item);
-      create(container, { text: 'Hello World', variant, size: 180, value: 1 });
-    });
-
-    // ---- Indeterminate gallery ----
-    const indeterminateGallery = document.getElementById('indeterminate-gallery');
-    ['Syncing...', 'Please wait', 'Connecting'].forEach((text) => {
-      const item = document.createElement('div');
-      item.className = 'gallery-item';
-      const container = document.createElement('div');
-      const label = document.createElement('span');
-      label.textContent = `"${text}"`;
-      item.append(container, label);
-      indeterminateGallery.appendChild(item);
-      create(container, { text, size: 130, indeterminate: true });
-    });
-
-    // ---- Live color pickers ----
-    const liveColorContainer = document.getElementById('live-color-demo');
-    const liveEl = create(liveColorContainer, { text: 'pick colors', size: 160, value: 0.7 });
-    liveEl.style.setProperty('--ml-color-primary', '#00ffcc');
-    liveEl.style.setProperty('--ml-color-secondary', '#8800ff');
-    liveEl.style.setProperty('--ml-color-glow', '#00ffcc');
-    const setVar = (id, name) =>
-      document.getElementById(id).addEventListener('input', (e) =>
-        liveEl.style.setProperty(name, e.target.value),
-      );
-    setVar('pick-primary', '--ml-color-primary');
-    setVar('pick-secondary', '--ml-color-secondary');
-    setVar('pick-glow', '--ml-color-glow');
+    import '../dist/index.js';
+    import './assets/spellbook.js';
   </script>
 </body>
 </html>

@@ -32,7 +32,9 @@ jobs:
       - name: Prepare pages
         run: |
           mkdir -p _site
-          cp demo/index.html _site/index.html
+          # Pages places dist next to the demo, including under /magic-loading/.
+          sed 's|\.\./dist/index.js|./dist/index.js|' demo/index.html > _site/index.html
+          cp -r demo/assets _site/assets
           cp -r dist _site/dist
 
       - uses: actions/configure-pages@v5

@@ -13,7 +13,7 @@ export default {
     }
 
     const path = url.pathname === '/index.html' ? '/' : url.pathname;
-    if (path !== '/' && !/^\/dist\/[\w.-]+$/.test(path)) {
+    if (path !== '/' && !/^\/(?:assets|dist)\/[\w.-]+$/.test(path)) {
       return new Response('Not found', { status: 404 });
     }
     return fetch(origin + path, { method: request.method });
