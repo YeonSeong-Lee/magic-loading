@@ -37,7 +37,7 @@
     "type": "git",
     "url": "git+https://github.com/YeonSeong-Lee/magic-loading.git"
   },
-  "homepage": "https://yeonseong-lee.github.io/magic-loading/",
+  "homepage": "https://magic-loading.yeonseong.dev/",
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "tsup": "^8.0.0",

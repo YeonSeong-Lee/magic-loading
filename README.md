@@ -4,7 +4,7 @@ Turn boring loading spinners into flashy, game-style magic circles.
 
 Each text string deterministically generates a distinct magic circle — a central **star polygon**, an **ornament ring**, two dense **rune bands** and orbiting **medallions**, in one of three styles — rendered on the GPU with a summoning **draw-on**, neon **glow**, and a **shockwave burst** on completion.
 
-[Live Demo](https://yeonseong-lee.github.io/magic-loading/) · [Watch the video](https://youtu.be/gZOFd_hRHfE)
+[Live Demo](https://magic-loading.yeonseong.dev/) · [Watch the video](https://youtu.be/gZOFd_hRHfE)
 
 [![Watch the 32-second video: an ordinary loading window turns into a magic circle](https://raw.githubusercontent.com/YeonSeong-Lee/magic-loading/main/docs/screenshots/video.jpg)](https://youtu.be/gZOFd_hRHfE)
 
