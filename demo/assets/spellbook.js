@@ -265,8 +265,24 @@ surface.onclick = event => {
 };
 if (matchMedia('(pointer: coarse)').matches) $('hint').querySelector('span').textContent = 'Tap';
 
+// Keep the poster local until the visitor explicitly starts playback.
+const playVideo = $('play-video');
+playVideo.onclick = event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const player = document.createElement('iframe');
+  player.title = 'Magic Loading video';
+  player.allow = 'autoplay; encrypted-media; picture-in-picture';
+  player.allowFullscreen = true;
+  player.referrerPolicy = 'strict-origin-when-cross-origin';
+  player.src = 'https://www.youtube-nocookie.com/embed' + playVideo.pathname + '?autoplay=1&playsinline=1';
+  playVideo.replaceWith(player);
+  player.focus();
+};
+
 function toggleFocus() {
   const focus = document.body.classList.toggle('focus');
+  if (focus) document.querySelector('#video iframe')?.replaceWith(playVideo);
   $('focus').querySelector('span').textContent = focus ? 'Exit focus' : 'Focus mode';
   $('focus').querySelector('use').setAttribute('href', focus ? '#collapse' : '#expand');
   window.scrollTo(0, 0);

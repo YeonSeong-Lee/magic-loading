@@ -104,6 +104,30 @@ test('quick start copies runnable examples using the package entry point', async
 
 test.describe('small touch screens', () => {
   test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  test('video loads only on request and stops in focus mode', async ({ page }) => {
+    const requests: string[] = [];
+    await page.route('https://www.youtube-nocookie.com/**', route => {
+      requests.push(route.request().url());
+      return route.fulfill({ contentType: 'text/html', body: 'Player' });
+    });
+    await openDemo(page);
+    await page.getByRole('link', { name: 'Video', exact: true }).tap();
+    const poster = page.locator('#play-video');
+    await expect(poster).toBeInViewport();
+    await expect(page.getByRole('link', { name: /Watch on YouTube/ })).toHaveAttribute(
+      'href', 'https://youtu.be/gZOFd_hRHfE',
+    );
+    expect(requests).toEqual([]);
+    await poster.tap();
+    await expect(page.frameLocator('#video iframe').locator('body')).toHaveText('Player');
+    expect(requests).toEqual(['https://www.youtube-nocookie.com/embed/gZOFd_hRHfE?autoplay=1&playsinline=1']);
+    await page.getByText('Focus mode').tap();
+    await expect(page.locator('#video iframe')).toHaveCount(0);
+    await expect(page.locator('#video')).toBeHidden();
+    await page.getByText('Exit focus').tap();
+    await expect(poster).toBeVisible();
+  });
+
   test('tap, customize and cast without motion or horizontal overflow', async ({ page }) => {
     await openDemo(page);
     await page.locator('#surface').tap();

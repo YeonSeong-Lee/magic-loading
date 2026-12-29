@@ -44,12 +44,14 @@
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16q-2 0-2-2V4q0-2 2-2h10q2 0 2 2"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/></symbol>
   </svg>
 
   <div id="demo">
   <header>
     <h1><img src="./assets/star.svg" width="44" height="44" alt="">Magic Loading</h1>
     <nav aria-label="Resources">
+      <a href="#video" aria-label="Video"><svg><use href="#play"/></svg><span>Video</span></a>
       <button data-open="guide" aria-label="Guide"><svg><use href="#book"/></svg><span>Guide</span></button>
       <a href="https://github.com/YeonSeong-Lee/magic-loading" aria-label="GitHub" target="_blank" rel="noopener"><svg><use href="#github"/></svg><span>GitHub</span></a>
       <button class="outlined" data-open="export"><svg><use href="#code"/></svg>Get code</button>
@@ -141,6 +143,23 @@
     <button id="focus"><svg><use href="#expand"/></svg><span>Focus mode</span></button>
   </footer>
   </div>
+
+  <section id="video" aria-labelledby="video-title">
+    <div class="feature">
+      <div>
+        <h2 id="video-title">From spinner to spell</h2>
+        <p>Watch a loading spinner turn into a magic circle in 32 seconds.</p>
+        <p id="warning">Contains flashing lights.</p>
+        <a class="outlined" href="https://youtu.be/gZOFd_hRHfE" target="_blank" rel="noopener">Watch on YouTube ↗</a>
+      </div>
+      <div class="film">
+        <a id="play-video" href="https://youtu.be/gZOFd_hRHfE" aria-label="Play the Magic Loading video" aria-describedby="warning">
+          <img src="./assets/og-image.jpg" loading="lazy" width="1280" height="720" alt="">
+          <svg viewBox="0 0 54 38" aria-hidden="true"><rect width="54" height="38" rx="10" fill="#f03"/><path d="M22 10 37 19 22 28Z" fill="white"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
 
   <section id="quick-start" aria-labelledby="start-title">
     <div class="manual">
