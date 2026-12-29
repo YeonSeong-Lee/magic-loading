@@ -73,6 +73,18 @@ svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+#journey { isolation: isolate; overflow: clip; }
+#terrace {
+  position: relative;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  height: 100svh;
+  background:
+    linear-gradient(0deg, #06031e80, #110a3244 32%, transparent 70%),
+    url(terrace.webp) center bottom / max(100%, 178svh) 100%;
+}
+body.focus #terrace, body.focus .scroll-hint { display: none; }
 #demo {
   min-height: 100svh;
   display: grid;
@@ -185,7 +197,6 @@ main {
   font-size: 13px;
   text-shadow: 0 1px 4px #070822, 0 0 12px #050523, 0 0 6px #090823;
 }
-#hint span { margin-right: -5px; }
 #hint svg { width: 16px; }
 #hint i, .divider i {
   width: 5px;
@@ -199,6 +210,16 @@ body.focus main { display: block; padding: 0; }
 body.focus .sky { width: min(86svh, 98vw); }
 body.focus :is(header, .panel, #hint, footer a, #video, #quick-start) { display: none; }
 body.focus .stage { position: static; padding: 0; }
+
+/* Let touch scroll through the moving circle. Only the landed ring takes taps. */
+.descending .dial { pointer-events: none; }
+.descending #surface { pointer-events: none; touch-action: pan-y pinch-zoom; }
+.landed #surface { inset: 52% 9% 18%; cursor: pointer; pointer-events: auto; }
+.descending .compass, .descending #editor, .descending footer { opacity: var(--controls); transition: none; }
+.descending #hint { opacity: calc(2 * var(--controls) - 1); }
+.descending .tilted .compass { opacity: calc(.18 * var(--controls)); }
+.descending .dial::before { opacity: calc(.66 * var(--controls)); }
+.immersive :is(#editor, footer) { visibility: hidden; }
 
 /* Translucent ink, with a fine light-catching edge. */
 .panel, dialog {
@@ -507,6 +528,7 @@ pre {
 @media (max-width: 800px), (max-aspect-ratio: 4/5) {
   :root { --gutter: 5vw; }
   body::before { background-position: 30% bottom; }
+  #terrace { background-position: center, 94% bottom; }
   header { height: 72px; }
   h1 { font-size: 26px; gap: 6px; }
   h1 img { width: 34px; height: 34px; }
@@ -533,6 +555,8 @@ pre {
     mask-image: linear-gradient(black calc(100% - 12px), transparent);
   }
   .scrolled .stage::before { opacity: 1; }
+  /* Keep the panel masked behind the ring until the controls have faded. */
+  .descending .stage::before { opacity: var(--backplate); transition: none; }
   .sky { width: min(83vw, 41svh, 480px); }
   .scrolled:not(.focus) .stage {
     transform: translateY(calc(-1 * min(8svh, 72px)));
@@ -546,6 +570,10 @@ pre {
   #hint { margin-top: 8px; font-size: 12px; }
   .panel { position: relative; margin: 0 auto; width: min(92%, 460px); gap: 17px; }
   footer { height: 72px; }
+  /* Leave room to scroll the last controls above the browser toolbar. */
+  @media (prefers-reduced-motion: no-preference) {
+    body:not(.focus) #demo { padding-bottom: 10svh; }
+  }
   .feature, .lesson { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .feature .outlined { margin-top: 14px; }
   .sample pre { padding: 16px 44px 16px 14px; font-size: clamp(12px, 3.3vw, 13px); }
@@ -586,4 +614,5 @@ pre {
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
+  #terrace, .scroll-hint { display: none; }
 }

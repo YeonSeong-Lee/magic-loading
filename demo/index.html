@@ -47,6 +47,7 @@
     <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/></symbol>
   </svg>
 
+  <div id="journey">
   <div id="demo">
   <header>
     <h1><img src="./assets/star.svg" width="44" height="44" alt="">Magic Loading</h1>
@@ -84,7 +85,7 @@
           <button id="surface" aria-label="Cast spell" aria-describedby="hint"></button>
         </div>
       </div>
-      <p id="hint"><svg><use href="#mouse"/></svg>Drag to tilt <i></i> <span>Click</span> to cast</p>
+      <p id="hint"><svg><use href="#mouse"/></svg>Drag to tilt <i></i> <span><span id="gesture">Click</span><span class="scroll-hint"> or scroll</span> to cast</span></p>
     </section>
 
     <form class="panel" id="editor" aria-labelledby="editor-title">
@@ -142,6 +143,8 @@
     <a href="#quick-start">Quick start<svg><use href="#down"/></svg></a>
     <button id="focus"><svg><use href="#expand"/></svg><span>Focus mode</span></button>
   </footer>
+  </div>
+  <div id="terrace" aria-hidden="true"></div>
   </div>
 
   <section id="video" aria-labelledby="video-title">
@@ -245,7 +248,7 @@ update(<span class="number">65</span>); <span class="comment">// 65% loaded</spa
     <h3>Draw the circle</h3>
     <p>Slide Progress from left to right to light up the runes. Use ∞ to keep the circle pulsing when the loading time is unknown.</p>
     <h3>Cast a spell</h3>
-    <p>Drag up or down to tilt the circle, then tap it or press Enter in the text field. A tilted circle casts a column of light.</p>
+    <p>Drag up or down to tilt the circle, then tap it or press Enter in the text field.<span class="scroll-hint"> Scroll past the controls to lay your circle on the stone terrace and cast a column of light.</span></p>
     <p>Spells flash when cast. Turn on reduced motion in your system settings to skip the flashes.</p>
     <div class="links">
       <a href="https://youtu.be/gZOFd_hRHfE" target="_blank" rel="noopener">Watch video ↗</a>

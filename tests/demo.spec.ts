@@ -66,9 +66,82 @@ test('dragging changes tilt without firing a spell, click and Enter cast again',
   await expect(cast).not.toHaveAttribute('aria-busy');
   await page.getByText('Focus mode').click();
   await expect(page.locator('#editor')).toBeHidden();
+  await expect(page.locator('#terrace')).toBeHidden();
   await expect(page.locator('#quick-start')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('#editor')).toBeVisible();
+});
+
+async function scrollScene(page: Page, fraction: number) {
+  await page.evaluate(fraction => {
+    const demo = document.getElementById('demo')!;
+    const terrace = document.getElementById('terrace')!;
+    window.scrollTo(0, demo.offsetHeight - terrace.offsetHeight * (1 - fraction));
+  }, fraction);
+}
+
+test('scroll tilts the live circle, casts once per descent and restores the edited angle', async ({ page }) => {
+  await openDemo(page);
+  const circle = page.locator('#circle');
+  const tilt = page.getByLabel('Tilt', { exact: true });
+  const cast = page.locator('#complete-btn');
+  await tilt.fill('16');
+  await scrollScene(page, .4);
+  await expect(circle).toHaveAttribute('tilt', '43');
+  await expect(page.locator('#tilt-slider')).toHaveValue('16');
+  await expect(cast).not.toHaveAttribute('aria-busy');
+  await page.locator('[data-open="export"]').evaluate((button: HTMLButtonElement) => button.click());
+  await expect(page.locator('#snippet')).toContainText('tilt="16"');
+  await page.keyboard.press('Escape');
+
+  await scrollScene(page, .83);
+  await expect(circle).toHaveAttribute('tilt', '70');
+  await expect(cast).toHaveAttribute('aria-busy', 'true');
+  await expect(cast).not.toHaveAttribute('aria-busy');
+  await scrollScene(page, .6);
+  await expect(circle).not.toHaveAttribute('tilt', '70');
+  await scrollScene(page, .9);
+  await expect(circle).toHaveAttribute('tilt', '70');
+  await expect(cast).not.toHaveAttribute('aria-busy');
+
+  await scrollScene(page, 0);
+  await expect(circle).toHaveAttribute('tilt', '16');
+  await expect(tilt).toBeVisible();
+  await scrollScene(page, 1);
+  await expect(cast).toHaveAttribute('aria-busy', 'true');
+});
+
+test('jumping to the video bypasses the scroll cast', async ({ page }) => {
+  await openDemo(page);
+  await page.getByRole('link', { name: 'Video', exact: true }).click();
+  await expect(page.locator('#play-video')).toBeInViewport();
+  await expect(page.locator('#journey')).toHaveClass(/landed/);
+  await expect(page.locator('#complete-btn')).not.toHaveAttribute('aria-busy');
+  await expect(page.locator('.spark')).toHaveCount(0);
+});
+
+test.describe('scrolling on touch screens', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('the controls stay usable before the descent and the landed ring supports tap and scroll', async ({ page }) => {
+    await openDemo(page);
+    await scrollScene(page, 0);
+    await expect(page.locator('#complete-btn')).toBeInViewport();
+    await expect(page.locator('#circle')).toHaveAttribute('tilt', '0');
+    await scrollScene(page, .5);
+    await expect(page.locator('#editor')).toBeHidden();
+    await expect(page.locator('#surface')).toHaveCSS('pointer-events', 'none');
+    await scrollScene(page, 1);
+    const ring = page.locator('#surface');
+    await expect(ring).toHaveCSS('touch-action', /pan-y/);
+    await expect(ring).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#complete-btn')).not.toHaveAttribute('aria-busy');
+    await ring.tap();
+    await expect(page.locator('#complete-btn')).toHaveAttribute('aria-busy', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(ring).toHaveCSS('touch-action', 'none');
+    await expect(page.locator('#circle')).toHaveAttribute('tilt', '0');
+  });
 });
 
 test('quick start copies runnable examples using the package entry point', async ({ page, context }) => {
@@ -130,6 +203,8 @@ test.describe('small touch screens', () => {
 
   test('tap, customize and cast without motion or horizontal overflow', async ({ page }) => {
     await openDemo(page);
+    await expect(page.locator('#terrace')).toBeHidden();
+    await expect(page.locator('#hint .scroll-hint')).toBeHidden();
     await page.locator('#surface').tap();
     await expect(page.locator('#notice')).toContainText('Reduced motion');
     await expect(page.locator('.spark')).toHaveCount(0);
